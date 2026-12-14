@@ -22,13 +22,13 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
     .topbar {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
     }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
       padding: 16px; display: flex; flex-direction: column; gap: 12px;
@@ -39,10 +39,23 @@
       padding: 12px; display: flex; flex-direction: column; gap: 10px;
     }
 
-    .cam-video {
-      width: 100%; aspect-ratio: 16 / 9; background: #000;
-      border-radius: 8px; object-fit: contain; border: 1px solid var(--border);
+    .preview-stage {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+      border-radius: 10px; overflow: hidden; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
     }
+
+    .preview-stage video {
+      width: 100%; height: 100%; object-fit: contain; display: block;
+    }
+
+    .preview-ov-layer {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+
+    .preview-ov-box { transform-origin: center center; pointer-events: none; }
+    .preview-ov-box iframe { width: 100%; height: 100%; border: 0; background: transparent; display: block; }
 
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .field { display: flex; flex-direction: column; gap: 5px; }
@@ -65,7 +78,6 @@
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.success { background: var(--success); border-color: var(--success); color: #fff; }
     button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-    button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
     .hidden { display: none !important; }
   </style>
@@ -76,6 +88,7 @@
       <div class="row">
         <strong>CameraStream Control Panel</strong>
         <span id="statusPill" class="pill">STANDBY</span>
+        <span id="dbInfo" class="muted">DB: Checking...</span>
       </div>
       <div class="row">
         <a href="./" style="color: var(--accent); text-decoration: none; font-size: 0.88rem;">Camera App Link</a>
@@ -132,8 +145,8 @@
       </div>
 
       <div class="card">
-        <h3>Live Camera Feeds & Web Overlays</h3>
-        <p class="muted">When a phone taps Start Live, its live video feed appears here via WebRTC.</p>
+        <h3>Live Camera Preview & Overlay Fit</h3>
+        <p class="muted">Preview incoming cameras before Go LIVE, and adjust overlay URL, size, scale %, and position on top of the preview.</p>
         <div id="camsGrid" class="grid-2"></div>
       </div>
     </div>
@@ -165,7 +178,7 @@
 
     const viewerId = "adm_" + Math.random().toString(36).slice(2, 7);
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-    const peerConns = {}; // camId -> { pc, stream }
+    const peerConns = {}; // camId -> { pc, stream, queue }
 
     let camsObj = {};
     let activeSrc = "";
@@ -214,7 +227,7 @@
       alert("Keys saved.");
     });
 
-    async function connectWebRtcToCamera(camId, videoEl) {
+    async function connectWebRtcToCamera(camId, videoEl, rtcStatusEl) {
       if (peerConns[camId]) {
         if (peerConns[camId].stream) videoEl.srcObject = peerConns[camId].stream;
         return;
@@ -222,18 +235,23 @@
 
       const pc = new RTCPeerConnection(rtcConfig);
       const remoteStream = new MediaStream();
+      const entry = { pc, stream: remoteStream, queue: [] };
+      peerConns[camId] = entry;
       videoEl.srcObject = remoteStream;
-      peerConns[camId] = { pc, stream: remoteStream };
 
       pc.ontrack = (ev) => {
         ev.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t));
         videoEl.srcObject = remoteStream;
       };
 
+      pc.onconnectionstatechange = () => {
+        if (rtcStatusEl) rtcStatusEl.textContent = `Feed: ${pc.connectionState}`;
+      };
+
       const vPath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
       pc.onicecandidate = (ev) => {
         if (ev.candidate) {
-          push(ref(db, `${vPath}/viewerCandidates`), ev.candidate.toJSON());
+          push(ref(db, `${vPath}/viewerCandidates`), ev.candidate.toJSON()).catch(() => {});
         }
       };
 
@@ -249,24 +267,61 @@
         const ans = snap.val();
         if (ans && !pc.currentRemoteDescription) {
           await pc.setRemoteDescription(new RTCSessionDescription(ans));
+          while (entry.queue.length) {
+            const c = entry.queue.shift();
+            try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+          }
         }
       });
 
       onChildAdded(ref(db, `${vPath}/senderCandidates`), async (candSnap) => {
         const c = candSnap.val();
-        if (c && pc.remoteDescription) {
+        if (!c) return;
+        if (pc.remoteDescription) {
           try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        } else {
+          entry.queue.push(c);
         }
       });
+    }
+
+    function applyPreviewOverlay(layerEl, boxEl, frameEl, cfg) {
+      const posMap = {
+        "center": ["center", "center"],
+        "top-left": ["flex-start", "flex-start"],
+        "top-right": ["flex-end", "flex-start"],
+        "bottom-left": ["flex-start", "flex-end"],
+        "bottom-right": ["flex-end", "flex-end"]
+      };
+      const [jc, ai] = posMap[cfg.pos || "center"] || ["center", "center"];
+      layerEl.style.justifyContent = jc;
+      layerEl.style.alignItems = ai;
+
+      const w = Number(cfg.w || 1280);
+      const h = Number(cfg.h || 720);
+      const scale = Number(cfg.scale || 100);
+
+      boxEl.style.width = `${w}px`;
+      boxEl.style.height = `${h}px`;
+      boxEl.style.transform = `scale(${scale / 100})`;
+
+      if (cfg.url) {
+        if (frameEl.src !== cfg.url) frameEl.src = cfg.url;
+        boxEl.classList.remove("hidden");
+      } else {
+        frameEl.src = "";
+        boxEl.classList.add("hidden");
+      }
     }
 
     function renderCams() {
       const grid = document.getElementById("camsGrid");
       const list = Object.values(camsObj || {});
+      document.getElementById("dbInfo").textContent = `Cams: ${list.length}`;
       grid.innerHTML = "";
 
       if (!list.length) {
-        grid.innerHTML = `<p class="muted">No cameras live yet.</p>`;
+        grid.innerHTML = `<p class="muted">No cameras registered yet. Tap Start Live on a camera device.</p>`;
         return;
       }
 
@@ -276,41 +331,89 @@
         div.innerHTML = `
           <div class="row" style="justify-content: space-between;">
             <strong>${esc(c.name || c.id)}</strong>
-            <span class="${c.isLive ? "live-txt" : "muted"}">${c.isLive ? "● LIVE" : "○ OFF"}</span>
+            <span class="muted rtc-st">${c.isLive ? "● LIVE" : "○ OFFLINE"}</span>
           </div>
-          <video class="cam-video" autoplay playsinline muted controls></video>
+
+          <div class="preview-stage">
+            <video autoplay playsinline muted controls></video>
+            <div class="preview-ov-layer">
+              <div class="preview-ov-box hidden">
+                <iframe></iframe>
+              </div>
+            </div>
+          </div>
+
           <div class="field">
             <label>Web Overlay URL</label>
             <input type="url" class="o-url" value="${esc(c.webOverlayUrl || "")}" placeholder="https://..." />
           </div>
           <div class="grid-2">
             <div class="field">
-              <label>Width (px)</label>
-              <input type="number" class="o-w" value="${Number(c.overlayWidth || 1280)}" />
+              <label>Position</label>
+              <select class="o-pos">
+                <option value="center" ${(c.overlayPosition || "center") === "center" ? "selected" : ""}>Center</option>
+                <option value="top-left" ${c.overlayPosition === "top-left" ? "selected" : ""}>Top Left</option>
+                <option value="top-right" ${c.overlayPosition === "top-right" ? "selected" : ""}>Top Right</option>
+                <option value="bottom-left" ${c.overlayPosition === "bottom-left" ? "selected" : ""}>Bottom Left</option>
+                <option value="bottom-right" ${c.overlayPosition === "bottom-right" ? "selected" : ""}>Bottom Right</option>
+              </select>
             </div>
             <div class="field">
               <label>Scale (%)</label>
-              <input type="number" class="o-s" value="${Number(c.overlayScale || 100)}" />
+              <input type="number" class="o-s" min="20" max="250" value="${Number(c.overlayScale || 100)}" />
+            </div>
+            <div class="field">
+              <label>Width (px)</label>
+              <input type="number" class="o-w" min="100" max="3840" value="${Number(c.overlayWidth || 1280)}" />
+            </div>
+            <div class="field">
+              <label>Height (px)</label>
+              <input type="number" class="o-h" min="100" max="2160" value="${Number(c.overlayHeight || 720)}" />
             </div>
           </div>
+
           <div class="row">
-            <button class="primary o-save">Save Overlay</button>
-            <button class="o-prog">Set as Program</button>
+            <button class="primary o-save">Save & Fit Overlay</button>
+            <button class="o-prog">Send to Program</button>
           </div>
         `;
 
-        const vid = div.querySelector(".cam-video");
+        const vid = div.querySelector("video");
+        const rtcSt = div.querySelector(".rtc-st");
+        const layerEl = div.querySelector(".preview-ov-layer");
+        const boxEl = div.querySelector(".preview-ov-box");
+        const frameEl = div.querySelector("iframe");
+
+        const readInputs = () => ({
+          url: div.querySelector(".o-url").value.trim(),
+          pos: div.querySelector(".o-pos").value,
+          w: Number(div.querySelector(".o-w").value || 1280),
+          h: Number(div.querySelector(".o-h").value || 720),
+          scale: Number(div.querySelector(".o-s").value || 100)
+        });
+
+        applyPreviewOverlay(layerEl, boxEl, frameEl, readInputs());
+
+        ["o-url", "o-pos", "o-w", "o-h", "o-s"].forEach((cls) => {
+          div.querySelector("." + cls).addEventListener("input", () => {
+            applyPreviewOverlay(layerEl, boxEl, frameEl, readInputs());
+          });
+        });
+
         if (c.isLive && auth.currentUser) {
-          connectWebRtcToCamera(c.id, vid);
+          connectWebRtcToCamera(c.id, vid, rtcSt);
         }
 
         div.querySelector(".o-save").addEventListener("click", async () => {
+          const vals = readInputs();
           await update(ref(db, `camerastream/cameras/${c.id}`), {
-            webOverlayUrl: div.querySelector(".o-url").value.trim(),
-            overlayWidth: Number(div.querySelector(".o-w").value || 1280),
-            overlayScale: Number(div.querySelector(".o-s").value || 100)
+            webOverlayUrl: vals.url,
+            overlayPosition: vals.pos,
+            overlayWidth: vals.w,
+            overlayHeight: vals.h,
+            overlayScale: vals.scale
           });
-          alert("Overlay saved.");
+          alert("Overlay saved & synced to camera.");
         });
 
         div.querySelector(".o-prog").addEventListener("click", async () => {
@@ -332,6 +435,9 @@
     onValue(camsRef, (snap) => {
       camsObj = snap.val() || {};
       renderCams();
+    }, (err) => {
+      document.getElementById("dbInfo").textContent = "DB Error";
+      console.error(err);
     });
 
     onValue(progRef, (snap) => {

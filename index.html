@@ -33,31 +33,17 @@
     html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
 
     .stage {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
+      position: relative; width: 100vw; height: 100vh; background: #000;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
 
     video#camVideo {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #000;
-      transform: scale(1);
+      width: 100%; height: 100%; object-fit: contain; background: #000; transform: scale(1);
     }
-
     video#camVideo.fit-cover { object-fit: cover; }
 
     .grid-lines {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 3;
+      position: absolute; inset: 0; pointer-events: none; z-index: 3;
       background-image:
         linear-gradient(to right, rgba(255,255,255,0.18) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(255,255,255,0.18) 1px, transparent 1px);
@@ -65,105 +51,52 @@
     }
 
     .safe-margin {
-      position: absolute;
-      inset: 6%;
-      border: 1px dashed rgba(255, 220, 90, 0.55);
-      pointer-events: none;
-      z-index: 3;
+      position: absolute; inset: 6%; border: 1px dashed rgba(255, 220, 90, 0.55);
+      pointer-events: none; z-index: 3;
     }
 
     .overlay-stage {
-      position: absolute;
-      inset: 0;
-      z-index: 4;
-      pointer-events: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
+      position: absolute; inset: 0; z-index: 4; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
 
     .overlay-box { transform-origin: center center; pointer-events: none; }
     .overlay-box iframe { width: 100%; height: 100%; border: 0; background: transparent; display: block; }
 
     .banner {
-      position: absolute;
-      left: 16px;
-      bottom: 74px;
-      z-index: 5;
-      background: rgba(0, 0, 0, 0.72);
-      color: #fff;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border-left: 4px solid var(--accent);
-      font-weight: 700;
-      font-size: 0.9rem;
+      position: absolute; left: 16px; bottom: 74px; z-index: 5;
+      background: rgba(0, 0, 0, 0.72); color: #fff; padding: 8px 14px;
+      border-radius: 8px; border-left: 4px solid var(--accent); font-weight: 700; font-size: 0.9rem;
     }
 
     .top-bar {
-      position: absolute;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 10;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+      position: absolute; top: 14px; left: 14px; right: 14px; z-index: 10;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
 
     .bottom-bar {
-      position: absolute;
-      bottom: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 10;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
+      position: absolute; bottom: 14px; left: 14px; right: 14px; z-index: 10;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
     }
 
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
     .icon-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(20, 25, 34, 0.75);
-      color: #fff;
-      font-size: 1.15rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.22); background: rgba(20, 25, 34, 0.75);
+      color: #fff; font-size: 1.15rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     }
 
     .pill {
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      background: rgba(20, 25, 34, 0.78);
-      border: 1px solid rgba(255,255,255,0.18);
-      color: #fff;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: rgba(20, 25, 34, 0.78); border: 1px solid rgba(255,255,255,0.18); color: #fff;
     }
 
-    .pill.live {
-      background: rgba(46, 160, 67, 0.28);
-      border-color: var(--success);
-      color: #7ee787;
-    }
+    .pill.live { background: rgba(46, 160, 67, 0.28); border-color: var(--success); color: #7ee787; }
 
     button, input, select {
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      padding: 9px 12px;
-      font-size: 0.88rem;
+      border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); padding: 9px 12px; font-size: 0.88rem;
     }
 
     button { cursor: pointer; font-weight: 600; }
@@ -173,28 +106,14 @@
     button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
     .modal-bg {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 30;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
     }
 
     .modal-box {
-      width: 100%;
-      max-width: 660px;
-      max-height: 88vh;
-      overflow-y: auto;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+      width: 100%; max-width: 660px; max-height: 88vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; display: flex; flex-direction: column; gap: 14px;
     }
 
     .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
@@ -204,13 +123,8 @@
     .muted { color: var(--muted); font-size: 0.82rem; }
 
     .touch-lock {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: rgba(0, 0, 0, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.45);
+      display: flex; align-items: center; justify-content: center;
     }
 
     .hidden { display: none !important; }
@@ -376,7 +290,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-    import { getDatabase, ref, set, update, push, onValue, onChildAdded, remove } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+    import { getDatabase, ref, update, push, onValue, onChildAdded, remove } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyClNm9bSko-k7JhEE7O5AB-C3Cn7oeUtdY",
@@ -405,7 +319,7 @@
     let audioCtx = null;
     let gainNode = null;
     let isLiveNow = false;
-    const peers = {}; // viewerId -> RTCPeerConnection
+    const peers = {}; // viewerId -> { pc, queue }
 
     const rtcConfig = {
       iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
@@ -464,7 +378,6 @@
       const lensId = document.getElementById("lensSelect").value || localStorage.getItem("cs_lens") || "";
       localStorage.setItem("cs_lens", lensId);
 
-      // Avoid forced high-res cropping on back camera so it doesn't look zoomed
       const videoConstraint = lensId
         ? { deviceId: { exact: lensId } }
         : { facingMode: { ideal: side } };
@@ -494,8 +407,7 @@
         gainNode.gain.value = Number(document.getElementById("gainRange").value || 1);
         updateFraming();
 
-        // Replace tracks on active WebRTC peer connections if already live
-        Object.values(peers).forEach((pc) => {
+        Object.values(peers).forEach(({ pc }) => {
           const senders = pc.getSenders();
           stream.getTracks().forEach((trk) => {
             const sender = senders.find((s) => s.track && s.track.kind === trk.kind);
@@ -621,22 +533,19 @@
       document.getElementById("touchLockOverlay").classList.add("hidden");
     });
 
-    // WebRTC Sender: listen for admin viewer offers and send camera stream
-    const viewersRef = ref(db, `camerastream/rtc/${devId}/viewers`);
-    onChildAdded(viewersRef, async (snap) => {
-      if (!isLiveNow || !stream) return;
-      const viewerId = snap.key;
-      const viewerData = snap.val();
-      if (!viewerData || !viewerData.offer) return;
+    async function handleViewerSignal(viewerId, viewerData) {
+      if (!isLiveNow || !stream || !viewerData || !viewerData.offer) return;
+      if (peers[viewerId]) return;
 
       const pc = new RTCPeerConnection(rtcConfig);
-      peers[viewerId] = pc;
+      const entry = { pc, queue: [] };
+      peers[viewerId] = entry;
 
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
       pc.onicecandidate = (ev) => {
         if (ev.candidate) {
-          push(ref(db, `camerastream/rtc/${devId}/viewers/${viewerId}/senderCandidates`), ev.candidate.toJSON());
+          push(ref(db, `camerastream/rtc/${devId}/viewers/${viewerId}/senderCandidates`), ev.candidate.toJSON()).catch(() => {});
         }
       };
 
@@ -645,6 +554,11 @@
       };
 
       await pc.setRemoteDescription(new RTCSessionDescription(viewerData.offer));
+      while (entry.queue.length) {
+        const c = entry.queue.shift();
+        try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+      }
+
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
@@ -654,8 +568,22 @@
 
       onChildAdded(ref(db, `camerastream/rtc/${devId}/viewers/${viewerId}/viewerCandidates`), async (candSnap) => {
         const c = candSnap.val();
-        if (c && pc.remoteDescription) {
+        if (!c) return;
+        if (pc.remoteDescription) {
           try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        } else {
+          entry.queue.push(c);
+        }
+      });
+    }
+
+    const viewersRef = ref(db, `camerastream/rtc/${devId}/viewers`);
+    onChildAdded(viewersRef, (snap) => handleViewerSignal(snap.key, snap.val()));
+    onValue(viewersRef, (snap) => {
+      const val = snap.val() || {};
+      Object.entries(val).forEach(([vId, vData]) => {
+        if (vData && vData.offer && !vData.answer) {
+          handleViewerSignal(vId, vData);
         }
       });
     });
@@ -667,20 +595,24 @@
 
       if (live) {
         if (!stream) await startCamera();
-        await update(ref(db, `camerastream/cameras/${devId}`), {
-          id: devId,
-          name,
-          isLive: true,
-          updatedAt: Date.now()
-        });
-        document.getElementById("webrtcPill").textContent = "WebRTC Ready";
+        try {
+          await update(ref(db, `camerastream/cameras/${devId}`), {
+            id: devId,
+            name,
+            isLive: true,
+            updatedAt: Date.now()
+          });
+          document.getElementById("webrtcPill").textContent = "WebRTC Ready";
+        } catch (err) {
+          alert("Firebase write error: " + err.message);
+        }
       } else {
         await update(ref(db, `camerastream/cameras/${devId}`), {
           isLive: false,
           updatedAt: Date.now()
-        });
-        await remove(ref(db, `camerastream/rtc/${devId}`));
-        Object.values(peers).forEach((pc) => pc.close());
+        }).catch(() => {});
+        await remove(ref(db, `camerastream/rtc/${devId}`)).catch(() => {});
+        Object.values(peers).forEach(({ pc }) => pc.close());
         Object.keys(peers).forEach((k) => delete peers[k]);
         document.getElementById("webrtcPill").textContent = "Stream Idle";
       }
