@@ -115,7 +115,7 @@
 
     .panel-title { font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #c9d1d9; }
 
-    /* Program Monitor + Interactive Overlay Box */
+    /* Program Monitor + Interactive Web & Logo Overlays */
     .pgm-monitor {
       position: relative;
       width: 100%;
@@ -172,17 +172,35 @@
       z-index: 4;
     }
 
-    .ov-interactive {
+    .ov-box {
       position: absolute;
-      z-index: 6;
-      border: 2px dashed rgba(47, 129, 247, 0.9);
-      background: rgba(47, 129, 247, 0.06);
-      cursor: move;
-      min-width: 70px;
-      min-height: 40px;
+      min-width: 50px;
+      min-height: 30px;
     }
 
-    .ov-interactive iframe {
+    .ov-box.web-layer { z-index: 6; }
+    .ov-box.logo-layer { z-index: 7; }
+
+    .ov-box.editing {
+      border: 2px dashed rgba(47, 129, 247, 0.95);
+      background: rgba(47, 129, 247, 0.06);
+      cursor: move;
+    }
+
+    .ov-box.logo-layer.editing {
+      border-color: rgba(63, 185, 80, 0.95);
+      background: rgba(63, 185, 80, 0.06);
+    }
+
+    .ov-box.locked {
+      border: none;
+      background: transparent;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .ov-box iframe,
+    .ov-box img {
       width: 100%;
       height: 100%;
       border: 0;
@@ -190,7 +208,11 @@
       pointer-events: none;
     }
 
-    .ov-move-chip {
+    .ov-box img {
+      object-fit: contain;
+    }
+
+    .ov-chip {
       position: absolute;
       top: -22px;
       left: 0;
@@ -204,12 +226,13 @@
       white-space: nowrap;
     }
 
-    /* Resize handles on edges & corners */
+    .logo-layer .ov-chip { background: var(--ok); }
+
     .r-handle {
       position: absolute;
       background: #fff;
       border: 1px solid var(--accent);
-      z-index: 7;
+      z-index: 8;
     }
     .r-handle.e { top: 50%; right: -5px; width: 10px; height: 22px; transform: translateY(-50%); border-radius: 4px; cursor: ew-resize; }
     .r-handle.w { top: 50%; left: -5px; width: 10px; height: 22px; transform: translateY(-50%); border-radius: 4px; cursor: ew-resize; }
@@ -217,7 +240,6 @@
     .r-handle.n { top: -5px; left: 50%; width: 22px; height: 10px; transform: translateX(-50%); border-radius: 4px; cursor: ns-resize; }
     .r-handle.se { right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: 50%; cursor: nwse-resize; }
 
-    /* Multi-Cam 2x2 Grid */
     .multicam-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -257,7 +279,6 @@
       display: block;
     }
 
-    /* Replay Deck */
     .replay-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -288,7 +309,7 @@
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 0.73rem; color: var(--muted); font-weight: 600; }
-    .muted { color: var(--muted); font-size: 0.78rem; }
+    .muted { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
     .live-dot { color: #3fb950; font-size: 0.74rem; font-weight: 700; }
 
     input, select, button {
@@ -342,7 +363,7 @@
   </div>
 
   <main id="studioView" class="studio-grid hidden">
-    <!-- Left Column: Program Monitor with Draggable & Resizable Overlay -->
+    <!-- Left Column: Program Monitor + Logo/Overlay Controls + Destinations -->
     <div class="col-stack">
       <section class="panel">
         <div class="panel-head">
@@ -353,14 +374,26 @@
         <div id="pgmMonitor" class="pgm-monitor">
           <video id="pgmVideo" autoplay playsinline muted controls></video>
 
-          <div id="pgmOverlayBox" class="ov-interactive hidden" style="left: 15%; top: 15%; width: 45%; height: 35%;">
-            <span class="ov-move-chip">Drag / Pull Edges</span>
-            <iframe id="pgmOverlayFrame"></iframe>
-            <div class="r-handle e" data-dir="e"></div>
-            <div class="r-handle w" data-dir="w"></div>
-            <div class="r-handle s" data-dir="s"></div>
-            <div class="r-handle n" data-dir="n"></div>
-            <div class="r-handle se" data-dir="se"></div>
+          <!-- Web Overlay Box -->
+          <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left: 12%; top: 12%; width: 46%; height: 34%;">
+            <span class="ov-chip">Web Overlay</span>
+            <iframe id="webOvFrame"></iframe>
+            <div class="r-handle e" data-target="web" data-dir="e"></div>
+            <div class="r-handle w" data-target="web" data-dir="w"></div>
+            <div class="r-handle s" data-target="web" data-dir="s"></div>
+            <div class="r-handle n" data-target="web" data-dir="n"></div>
+            <div class="r-handle se" data-target="web" data-dir="se"></div>
+          </div>
+
+          <!-- Logo / Picture Overlay Box -->
+          <div id="logoOvBox" class="ov-box logo-layer editing hidden" data-target="logo" style="left: 72%; top: 8%; width: 20%; height: 18%;">
+            <span class="ov-chip">Logo</span>
+            <img id="logoOvImg" alt="Logo Overlay" />
+            <div class="r-handle e" data-target="logo" data-dir="e"></div>
+            <div class="r-handle w" data-target="logo" data-dir="w"></div>
+            <div class="r-handle s" data-target="logo" data-dir="s"></div>
+            <div class="r-handle n" data-target="logo" data-dir="n"></div>
+            <div class="r-handle se" data-target="logo" data-dir="se"></div>
           </div>
 
           <div class="pgm-hud-top">
@@ -371,11 +404,28 @@
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span class="muted">Drag overlay to move • Pull left/right/top/bottom/corner handles to resize</span>
+          <span id="ovModeHint" class="muted">Drag Web Overlay or Logo to move; pull edges/corner to resize.</span>
           <div class="row">
-            <button id="resetOverlayBtn" class="sm">Reset Overlay</button>
-            <button id="saveOverlayBoxBtn" class="primary sm">Save Overlay Box</button>
+            <button id="editLayersBtn" class="sm hidden">Edit Overlays</button>
+            <button id="resetLayersBtn" class="sm">Reset</button>
+            <button id="saveLayersBtn" class="primary sm">Save Overlays</button>
           </div>
+        </div>
+
+        <!-- Logo / Picture Overlay Inputs -->
+        <div class="grid-2">
+          <div class="field">
+            <label for="logoUrlInp">Logo Image URL</label>
+            <input id="logoUrlInp" type="url" placeholder="https://.../logo.png" />
+          </div>
+          <div class="field">
+            <label for="logoFileInp">Or Pick Logo Picture</label>
+            <input id="logoFileInp" type="file" accept="image/*" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="applyLogoBtn" class="primary sm">Show / Update Logo</button>
+          <button id="clearLogoBtn" class="sm">Hide Logo</button>
         </div>
 
         <div class="grid-2">
@@ -398,25 +448,40 @@
 
       <section class="panel">
         <div class="panel-head">
-          <span class="panel-title">Stream Destinations (RTMP / Keys)</span>
+          <span class="panel-title">Facebook &amp; YouTube Destinations</span>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label for="ytKeyInp">YouTube Stream Key</label>
-            <input id="ytKeyInp" type="password" placeholder="Paste key" />
+            <label for="fbUrlInp">Facebook Stream URL (RTMPS)</label>
+            <input id="fbUrlInp" type="url" placeholder="rtmps://live-api-s.facebook.com:443/rtmp/" />
           </div>
           <div class="field">
             <label for="fbKeyInp">Facebook Stream Key</label>
-            <input id="fbKeyInp" type="password" placeholder="Paste key" />
+            <input id="fbKeyInp" type="password" placeholder="Facebook stream key" />
+          </div>
+          <div class="field">
+            <label for="ytUrlInp">YouTube Stream URL (RTMP)</label>
+            <input id="ytUrlInp" type="url" placeholder="rtmp://a.rtmp.youtube.com/live2" />
+          </div>
+          <div class="field">
+            <label for="ytKeyInp">YouTube Stream Key</label>
+            <input id="ytKeyInp" type="password" placeholder="YouTube stream key" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="relayEndpointInp">RTMP Relay Bridge Endpoint (Optional Server URL)</label>
+            <input id="relayEndpointInp" type="url" placeholder="https://your-rtmp-relay.example.com/start" />
           </div>
         </div>
         <div class="row">
-          <button id="saveKeysBtn" class="primary sm">Save Stream Keys</button>
+          <button id="saveKeysBtn" class="primary sm">Save URLs &amp; Keys</button>
+          <button id="pushFbRelayBtn" class="go sm">Send FB to Relay</button>
+          <button id="pushYtRelayBtn" class="go sm">Send YT to Relay</button>
         </div>
+        <p class="muted">Browsers cannot send raw RTMP directly to Facebook/YouTube without an RTMP relay/bridge server. Saving stores your URLs and keys; Send to Relay triggers your relay endpoint if configured.</p>
       </section>
     </div>
 
-    <!-- Right Column: Multi-Cam Grid (Overlay URL only) + Replay Deck -->
+    <!-- Right Column: Connected Cameras + Replay Deck -->
     <div class="col-stack">
       <section class="panel">
         <div class="panel-head">
@@ -486,10 +551,16 @@
     let currentSource = "";
     let currentBanner = "LIVE";
     let isOnAir = false;
-    let currentOverlayUrl = "";
+    let webOverlayUrl = "";
+    let logoOverlaySrc = "";
     let replaySrcUrl = "";
+    let isEditingLayers = true;
 
-    // Auth
+    let rects = {
+      web: { left: 12, top: 12, width: 46, height: 34 },
+      logo: { left: 72, top: 8, width: 20, height: 18 }
+    };
+
     document.getElementById("loginBtn").addEventListener("click", async () => {
       document.getElementById("loginErr").textContent = "";
       try {
@@ -515,123 +586,189 @@
       }
     });
 
-    // Interactive Drag & Resize on Program Monitor Overlay
     const pgmMonitor = document.getElementById("pgmMonitor");
-    const ovBox = document.getElementById("pgmOverlayBox");
-    const ovFrame = document.getElementById("pgmOverlayFrame");
+    const webBox = document.getElementById("webOvBox");
+    const webFrame = document.getElementById("webOvFrame");
+    const logoBox = document.getElementById("logoOvBox");
+    const logoImg = document.getElementById("logoOvImg");
+    const editLayersBtn = document.getElementById("editLayersBtn");
+    const saveLayersBtn = document.getElementById("saveLayersBtn");
+    const ovModeHint = document.getElementById("ovModeHint");
 
-    let ovRectPct = { left: 15, top: 15, width: 45, height: 35 };
-    let dragAction = null;
+    function setLayersEditMode(editing) {
+      isEditingLayers = editing;
+      [webBox, logoBox].forEach((b) => {
+        b.classList.toggle("editing", editing);
+        b.classList.toggle("locked", !editing);
+        b.querySelectorAll(".ov-chip, .r-handle").forEach((el) => el.classList.toggle("hidden", !editing));
+      });
+      editLayersBtn.classList.toggle("hidden", editing);
+      saveLayersBtn.classList.toggle("hidden", !editing);
+      ovModeHint.textContent = editing
+        ? "Editing: drag overlays or pull handles, then click Save Overlays."
+        : "Locked: overlay borders hidden. Click Edit Overlays to adjust.";
+    }
 
-    function renderOverlayBox() {
-      ovBox.style.left = `${ovRectPct.left}%`;
-      ovBox.style.top = `${ovRectPct.top}%`;
-      ovBox.style.width = `${ovRectPct.width}%`;
-      ovBox.style.height = `${ovRectPct.height}%`;
+    function renderLayers() {
+      webBox.style.left = `${rects.web.left}%`;
+      webBox.style.top = `${rects.web.top}%`;
+      webBox.style.width = `${rects.web.width}%`;
+      webBox.style.height = `${rects.web.height}%`;
 
-      if (currentOverlayUrl) {
-        if (ovFrame.src !== currentOverlayUrl) ovFrame.src = currentOverlayUrl;
-        ovBox.classList.remove("hidden");
+      if (webOverlayUrl) {
+        if (webFrame.src !== webOverlayUrl) webFrame.src = webOverlayUrl;
+        webBox.classList.remove("hidden");
       } else {
-        ovFrame.src = "";
-        ovBox.classList.add("hidden");
+        webFrame.src = "";
+        webBox.classList.add("hidden");
+      }
+
+      logoBox.style.left = `${rects.logo.left}%`;
+      logoBox.style.top = `${rects.logo.top}%`;
+      logoBox.style.width = `${rects.logo.width}%`;
+      logoBox.style.height = `${rects.logo.height}%`;
+
+      if (logoOverlaySrc) {
+        if (logoImg.src !== logoOverlaySrc) logoImg.src = logoOverlaySrc;
+        logoBox.classList.remove("hidden");
+      } else {
+        logoImg.removeAttribute("src");
+        logoBox.classList.add("hidden");
       }
     }
 
-    function getPointerXY(e) {
+    let dragState = null;
+    function getXY(e) {
       const p = e.touches?.[0] || e;
       return { x: p.clientX, y: p.clientY };
     }
 
-    function startInteract(e, dir = "move") {
+    function beginDrag(e, targetKey, dir = "move") {
+      if (!isEditingLayers) return;
       e.stopPropagation();
-      const { x, y } = getPointerXY(e);
+      const { x, y } = getXY(e);
       const mRect = pgmMonitor.getBoundingClientRect();
-      dragAction = {
+      dragState = {
+        targetKey,
         dir,
         startX: x,
         startY: y,
         monW: mRect.width || 1,
         monH: mRect.height || 1,
-        init: { ...ovRectPct }
+        init: { ...rects[targetKey] }
       };
     }
 
-    ovBox.addEventListener("mousedown", (e) => {
-      if (e.target.dataset.dir) startInteract(e, e.target.dataset.dir);
-      else startInteract(e, "move");
+    [webBox, logoBox].forEach((box) => {
+      const key = box.dataset.target;
+      box.addEventListener("mousedown", (e) => {
+        if (!isEditingLayers) return;
+        beginDrag(e, key, e.target.dataset.dir || "move");
+      });
+      box.addEventListener("touchstart", (e) => {
+        if (!isEditingLayers) return;
+        beginDrag(e, key, e.target.dataset.dir || "move");
+      }, { passive: true });
     });
 
-    ovBox.addEventListener("touchstart", (e) => {
-      if (e.target.dataset.dir) startInteract(e, e.target.dataset.dir);
-      else startInteract(e, "move");
-    }, { passive: true });
-
-    function moveInteract(e) {
-      if (!dragAction) return;
-      const { x, y } = getPointerXY(e);
-      const dxPct = ((x - dragAction.startX) / dragAction.monW) * 100;
-      const dyPct = ((y - dragAction.startY) / dragAction.monH) * 100;
-      const init = dragAction.init;
+    function onDragMove(e) {
+      if (!dragState || !isEditingLayers) return;
+      const { x, y } = getXY(e);
+      const dx = ((x - dragState.startX) / dragState.monW) * 100;
+      const dy = ((y - dragState.startY) / dragState.monH) * 100;
+      const init = dragState.init;
 
       let left = init.left;
       let top = init.top;
       let width = init.width;
       let height = init.height;
 
-      if (dragAction.dir === "move") {
-        left = Math.max(0, Math.min(100 - width, init.left + dxPct));
-        top = Math.max(0, Math.min(100 - height, init.top + dyPct));
+      if (dragState.dir === "move") {
+        left = Math.max(0, Math.min(100 - width, init.left + dx));
+        top = Math.max(0, Math.min(100 - height, init.top + dy));
       } else {
-        if (dragAction.dir.includes("e")) {
-          width = Math.max(10, Math.min(100 - left, init.width + dxPct));
-        }
-        if (dragAction.dir.includes("w")) {
-          const maxShift = init.width - 10;
-          const shift = Math.max(-init.left, Math.min(maxShift, dxPct));
+        if (dragState.dir.includes("e")) width = Math.max(8, Math.min(100 - left, init.width + dx));
+        if (dragState.dir.includes("w")) {
+          const shift = Math.max(-init.left, Math.min(init.width - 8, dx));
           left = init.left + shift;
           width = init.width - shift;
         }
-        if (dragAction.dir.includes("s")) {
-          height = Math.max(10, Math.min(100 - top, init.height + dyPct));
-        }
-        if (dragAction.dir.includes("n")) {
-          const maxShiftY = init.height - 10;
-          const shiftY = Math.max(-init.top, Math.min(maxShiftY, dyPct));
+        if (dragState.dir.includes("s")) height = Math.max(8, Math.min(100 - top, init.height + dy));
+        if (dragState.dir.includes("n")) {
+          const shiftY = Math.max(-init.top, Math.min(init.height - 8, dy));
           top = init.top + shiftY;
           height = init.height - shiftY;
         }
       }
 
-      ovRectPct = {
+      rects[dragState.targetKey] = {
         left: Number(left.toFixed(2)),
         top: Number(top.toFixed(2)),
         width: Number(width.toFixed(2)),
         height: Number(height.toFixed(2))
       };
-      renderOverlayBox();
+      renderLayers();
     }
 
-    window.addEventListener("mousemove", moveInteract);
-    window.addEventListener("touchmove", moveInteract, { passive: true });
-    window.addEventListener("mouseup", () => { dragAction = null; });
-    window.addEventListener("touchend", () => { dragAction = null; });
+    window.addEventListener("mousemove", onDragMove);
+    window.addEventListener("touchmove", onDragMove, { passive: true });
+    window.addEventListener("mouseup", () => { dragState = null; });
+    window.addEventListener("touchend", () => { dragState = null; });
 
-    document.getElementById("resetOverlayBtn").addEventListener("click", () => {
-      ovRectPct = { left: 15, top: 15, width: 45, height: 35 };
-      renderOverlayBox();
+    document.getElementById("logoFileInp").addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        logoOverlaySrc = String(reader.result || "");
+        document.getElementById("logoUrlInp").value = "";
+        setLayersEditMode(true);
+        renderLayers();
+      };
+      reader.readAsDataURL(f);
     });
 
-    document.getElementById("saveOverlayBoxBtn").addEventListener("click", async () => {
+    document.getElementById("applyLogoBtn").addEventListener("click", async () => {
+      const urlVal = document.getElementById("logoUrlInp").value.trim();
+      if (urlVal) logoOverlaySrc = urlVal;
+      setLayersEditMode(true);
+      renderLayers();
       await update(progRef, {
-        overlayUrl: currentOverlayUrl,
-        overlayBox: ovRectPct,
+        logoSrc: logoOverlaySrc,
+        logoBox: rects.logo,
         updatedAt: Date.now()
       });
-      alert("Overlay position & size saved.");
     });
 
-    // Program Switcher
+    document.getElementById("clearLogoBtn").addEventListener("click", async () => {
+      logoOverlaySrc = "";
+      document.getElementById("logoUrlInp").value = "";
+      renderLayers();
+      await update(progRef, { logoSrc: "", updatedAt: Date.now() });
+    });
+
+    editLayersBtn.addEventListener("click", () => setLayersEditMode(true));
+
+    document.getElementById("resetLayersBtn").addEventListener("click", () => {
+      rects = {
+        web: { left: 12, top: 12, width: 46, height: 34 },
+        logo: { left: 72, top: 8, width: 20, height: 18 }
+      };
+      setLayersEditMode(true);
+      renderLayers();
+    });
+
+    saveLayersBtn.addEventListener("click", async () => {
+      setLayersEditMode(false);
+      await update(progRef, {
+        overlayUrl: webOverlayUrl,
+        overlayBox: rects.web,
+        logoSrc: logoOverlaySrc,
+        logoBox: rects.logo,
+        updatedAt: Date.now()
+      });
+    });
+
     async function pushProgram(overrideLive = null, overrideSource = null) {
       const src = (overrideSource !== null ? overrideSource : document.getElementById("pgmSourceInp").value).trim() || currentSource || "Camera";
       const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "LIVE";
@@ -641,8 +778,10 @@
         source: src,
         banner: ban,
         isLive: live,
-        overlayUrl: currentOverlayUrl,
-        overlayBox: ovRectPct,
+        overlayUrl: webOverlayUrl,
+        overlayBox: rects.web,
+        logoSrc: logoOverlaySrc,
+        logoBox: rects.logo,
         updatedAt: Date.now()
       });
     }
@@ -651,16 +790,55 @@
     document.getElementById("stopLiveBtn").addEventListener("click", () => pushProgram(false));
     document.getElementById("syncPgmBtn").addEventListener("click", () => pushProgram());
 
-    // Stream Keys
     document.getElementById("saveKeysBtn").addEventListener("click", async () => {
       await set(keysRef, {
+        fbUrl: document.getElementById("fbUrlInp").value.trim(),
+        fbKey: document.getElementById("fbKeyInp").value.trim(),
+        ytUrl: document.getElementById("ytUrlInp").value.trim(),
         ytKey: document.getElementById("ytKeyInp").value.trim(),
-        fbKey: document.getElementById("fbKeyInp").value.trim()
+        relayEndpoint: document.getElementById("relayEndpointInp").value.trim()
       });
-      alert("Stream keys saved.");
+      alert("Facebook & YouTube destinations saved.");
     });
 
-    // Replay Deck
+    async function triggerRelay(platform) {
+      const endpoint = document.getElementById("relayEndpointInp").value.trim();
+      const rtmpUrl = platform === "fb"
+        ? document.getElementById("fbUrlInp").value.trim()
+        : document.getElementById("ytUrlInp").value.trim();
+      const streamKey = platform === "fb"
+        ? document.getElementById("fbKeyInp").value.trim()
+        : document.getElementById("ytKeyInp").value.trim();
+
+      if (!rtmpUrl || !streamKey) {
+        alert("Please enter both Stream URL and Stream Key first.");
+        return;
+      }
+      if (!endpoint) {
+        alert("Saved. To push live video from the browser to Facebook/YouTube RTMP, enter an RTMP Relay Bridge Server URL.");
+        return;
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            platform,
+            rtmpUrl,
+            streamKey,
+            source: currentSource
+          })
+        });
+        alert(res.ok ? "Relay request sent." : "Relay responded with status " + res.status);
+      } catch (err) {
+        alert("Relay error: " + err.message);
+      }
+    }
+
+    document.getElementById("pushFbRelayBtn").addEventListener("click", () => triggerRelay("fb"));
+    document.getElementById("pushYtRelayBtn").addEventListener("click", () => triggerRelay("yt"));
+
     const replayVideo = document.getElementById("replayVideo");
     document.getElementById("replayFileInp").addEventListener("change", (e) => {
       const file = e.target.files?.[0];
@@ -684,7 +862,6 @@
       syncProgramMonitor();
     });
 
-    // WebRTC Receiver per Camera
     async function attachCameraStream(camId, videoEl, statusEl) {
       if (peerMap[camId]) {
         if (peerMap[camId].stream) videoEl.srcObject = peerMap[camId].stream;
@@ -758,7 +935,7 @@
       bannerEl.textContent = isOnAir ? `${currentSource || "PGM"} • ${currentBanner}` : "STANDBY";
       monBox.classList.toggle("live-border", isOnAir);
 
-      renderOverlayBox();
+      renderLayers();
 
       if (currentSource.toLowerCase() === "replay" && replaySrcUrl) {
         pgmVid.srcObject = null;
@@ -778,7 +955,6 @@
       }
     }
 
-    // Camera Slots: Overlay URL only + Take to PGM
     function renderSlots() {
       const grid = document.getElementById("multiCamGrid");
       const cams = Object.values(camsData || {}).slice(0, 4);
@@ -839,15 +1015,16 @@
 
         card.querySelector(".s-apply").addEventListener("click", async () => {
           const url = card.querySelector(".s-url").value.trim();
-          currentOverlayUrl = url;
-          renderOverlayBox();
+          webOverlayUrl = url;
+          setLayersEditMode(true);
+          renderLayers();
           await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url });
-          await update(progRef, { overlayUrl: url, overlayBox: ovRectPct, updatedAt: Date.now() });
+          await update(progRef, { overlayUrl: url, overlayBox: rects.web, updatedAt: Date.now() });
         });
 
         card.querySelector(".s-take").addEventListener("click", async () => {
           const url = card.querySelector(".s-url").value.trim();
-          currentOverlayUrl = url;
+          webOverlayUrl = url;
           document.getElementById("pgmSourceInp").value = camTitle;
           await pushProgram(true, camTitle);
         });
@@ -876,13 +1053,22 @@
       currentSource = p.source || "";
       currentBanner = p.banner || "LIVE";
       isOnAir = Boolean(p.isLive);
-      if (p.overlayUrl !== undefined) currentOverlayUrl = p.overlayUrl;
+      if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
+      if (p.logoSrc !== undefined) logoOverlaySrc = p.logoSrc;
       if (p.overlayBox) {
-        ovRectPct = {
-          left: Number(p.overlayBox.left ?? 15),
-          top: Number(p.overlayBox.top ?? 15),
-          width: Number(p.overlayBox.width ?? 45),
-          height: Number(p.overlayBox.height ?? 35)
+        rects.web = {
+          left: Number(p.overlayBox.left ?? 12),
+          top: Number(p.overlayBox.top ?? 12),
+          width: Number(p.overlayBox.width ?? 46),
+          height: Number(p.overlayBox.height ?? 34)
+        };
+      }
+      if (p.logoBox) {
+        rects.logo = {
+          left: Number(p.logoBox.left ?? 72),
+          top: Number(p.logoBox.top ?? 8),
+          width: Number(p.logoBox.width ?? 20),
+          height: Number(p.logoBox.height ?? 18)
         };
       }
 
@@ -904,11 +1090,20 @@
     onValue(keysRef, (snap) => {
       const k = snap.val();
       if (!k) return;
-      if (document.activeElement !== document.getElementById("ytKeyInp") && k.ytKey) {
-        document.getElementById("ytKeyInp").value = k.ytKey;
+      if (document.activeElement !== document.getElementById("fbUrlInp") && k.fbUrl) {
+        document.getElementById("fbUrlInp").value = k.fbUrl;
       }
       if (document.activeElement !== document.getElementById("fbKeyInp") && k.fbKey) {
         document.getElementById("fbKeyInp").value = k.fbKey;
+      }
+      if (document.activeElement !== document.getElementById("ytUrlInp") && k.ytUrl) {
+        document.getElementById("ytUrlInp").value = k.ytUrl;
+      }
+      if (document.activeElement !== document.getElementById("ytKeyInp") && k.ytKey) {
+        document.getElementById("ytKeyInp").value = k.ytKey;
+      }
+      if (document.activeElement !== document.getElementById("relayEndpointInp") && k.relayEndpoint) {
+        document.getElementById("relayEndpointInp").value = k.relayEndpoint;
       }
     });
   </script>
