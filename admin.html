@@ -25,7 +25,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    /* Top Studio Bar */
     .studio-header {
       height: 56px;
       padding: 0 18px;
@@ -37,7 +36,7 @@
       gap: 12px;
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
     }
 
     .brand-group { display: flex; align-items: center; gap: 10px; }
@@ -60,10 +59,6 @@
       border-color: rgba(255, 123, 114, 0.5);
     }
 
-    .header-actions { display: flex; align-items: center; gap: 10px; }
-    .header-actions a { color: #58a6ff; text-decoration: none; font-size: 0.85rem; font-weight: 600; }
-
-    /* Login View */
     .auth-shell {
       min-height: calc(100vh - 56px);
       display: flex;
@@ -84,10 +79,9 @@
       gap: 14px;
     }
 
-    /* Main Split Studio Grid */
     .studio-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
       gap: 14px;
       padding: 14px;
       max-width: 1540px;
@@ -121,7 +115,7 @@
 
     .panel-title { font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #c9d1d9; }
 
-    /* Program Monitor */
+    /* Program Monitor + Interactive Overlay Box */
     .pgm-monitor {
       position: relative;
       width: 100%;
@@ -130,9 +124,8 @@
       border-radius: 10px;
       overflow: hidden;
       border: 2px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      user-select: none;
+      touch-action: none;
     }
     .pgm-monitor.live-border { border-color: var(--live); }
 
@@ -141,6 +134,7 @@
       height: 100%;
       object-fit: contain;
       display: block;
+      pointer-events: none;
     }
 
     .pgm-hud-top {
@@ -152,7 +146,7 @@
       justify-content: space-between;
       align-items: center;
       pointer-events: none;
-      z-index: 3;
+      z-index: 4;
     }
 
     .pgm-tag {
@@ -174,8 +168,54 @@
       border-radius: 6px;
       font-size: 0.86rem;
       font-weight: 700;
-      z-index: 3;
+      pointer-events: none;
+      z-index: 4;
     }
+
+    .ov-interactive {
+      position: absolute;
+      z-index: 6;
+      border: 2px dashed rgba(47, 129, 247, 0.9);
+      background: rgba(47, 129, 247, 0.06);
+      cursor: move;
+      min-width: 70px;
+      min-height: 40px;
+    }
+
+    .ov-interactive iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    .ov-move-chip {
+      position: absolute;
+      top: -22px;
+      left: 0;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* Resize handles on edges & corners */
+    .r-handle {
+      position: absolute;
+      background: #fff;
+      border: 1px solid var(--accent);
+      z-index: 7;
+    }
+    .r-handle.e { top: 50%; right: -5px; width: 10px; height: 22px; transform: translateY(-50%); border-radius: 4px; cursor: ew-resize; }
+    .r-handle.w { top: 50%; left: -5px; width: 10px; height: 22px; transform: translateY(-50%); border-radius: 4px; cursor: ew-resize; }
+    .r-handle.s { bottom: -5px; left: 50%; width: 22px; height: 10px; transform: translateX(-50%); border-radius: 4px; cursor: ns-resize; }
+    .r-handle.n { top: -5px; left: 50%; width: 22px; height: 10px; transform: translateX(-50%); border-radius: 4px; cursor: ns-resize; }
+    .r-handle.se { right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: 50%; cursor: nwse-resize; }
 
     /* Multi-Cam 2x2 Grid */
     .multicam-grid {
@@ -217,19 +257,6 @@
       display: block;
     }
 
-    .slot-ov-layer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    .slot-ov-box { transform-origin: center center; pointer-events: none; }
-    .slot-ov-box iframe { width: 100%; height: 100%; border: 0; background: transparent; display: block; }
-
     /* Replay Deck */
     .replay-box {
       background: var(--surface-2);
@@ -257,7 +284,6 @@
       display: block;
     }
 
-    /* Controls & Inputs */
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
@@ -293,13 +319,11 @@
       <span id="onAirBadge" class="badge">STANDBY</span>
       <span id="dbStatus" class="muted">Cams: 0</span>
     </div>
-    <div class="header-actions">
-      <a href="./">Camera App</a>
+    <div class="row">
       <button id="logoutBtn" class="sm hidden">Logout</button>
     </div>
   </header>
 
-  <!-- Sign In -->
   <div id="loginView" class="auth-shell">
     <div class="auth-card">
       <h3>Studio Sign In</h3>
@@ -317,9 +341,8 @@
     </div>
   </div>
 
-  <!-- Broadcast Studio -->
   <main id="studioView" class="studio-grid hidden">
-    <!-- Left Column: Program Output + Live Controls -->
+    <!-- Left Column: Program Monitor with Draggable & Resizable Overlay -->
     <div class="col-stack">
       <section class="panel">
         <div class="panel-head">
@@ -329,11 +352,30 @@
 
         <div id="pgmMonitor" class="pgm-monitor">
           <video id="pgmVideo" autoplay playsinline muted controls></video>
+
+          <div id="pgmOverlayBox" class="ov-interactive hidden" style="left: 15%; top: 15%; width: 45%; height: 35%;">
+            <span class="ov-move-chip">Drag / Pull Edges</span>
+            <iframe id="pgmOverlayFrame"></iframe>
+            <div class="r-handle e" data-dir="e"></div>
+            <div class="r-handle w" data-dir="w"></div>
+            <div class="r-handle s" data-dir="s"></div>
+            <div class="r-handle n" data-dir="n"></div>
+            <div class="r-handle se" data-dir="se"></div>
+          </div>
+
           <div class="pgm-hud-top">
             <span id="pgmModeTag" class="pgm-tag">PGM</span>
             <span id="pgmStateTag" class="pgm-tag">STANDBY</span>
           </div>
           <div id="pgmBanner" class="pgm-lower-third">STANDBY</div>
+        </div>
+
+        <div class="row" style="justify-content: space-between;">
+          <span class="muted">Drag overlay to move • Pull left/right/top/bottom/corner handles to resize</span>
+          <div class="row">
+            <button id="resetOverlayBtn" class="sm">Reset Overlay</button>
+            <button id="saveOverlayBoxBtn" class="primary sm">Save Overlay Box</button>
+          </div>
         </div>
 
         <div class="grid-2">
@@ -374,11 +416,11 @@
       </section>
     </div>
 
-    <!-- Right Column: Multi-Cam Grid + Replay Deck -->
+    <!-- Right Column: Multi-Cam Grid (Overlay URL only) + Replay Deck -->
     <div class="col-stack">
       <section class="panel">
         <div class="panel-head">
-          <span class="panel-title">Connected Cameras &amp; Overlay Fit</span>
+          <span class="panel-title">Connected Cameras</span>
           <span class="muted">Max 4 Slots</span>
         </div>
         <div id="multiCamGrid" class="multicam-grid"></div>
@@ -438,12 +480,13 @@
 
     const viewerId = "studio_" + Math.random().toString(36).slice(2, 7);
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-    const peerMap = {}; // camId -> { pc, stream, queue }
+    const peerMap = {};
 
     let camsData = {};
     let currentSource = "";
     let currentBanner = "LIVE";
     let isOnAir = false;
+    let currentOverlayUrl = "";
     let replaySrcUrl = "";
 
     // Auth
@@ -472,6 +515,122 @@
       }
     });
 
+    // Interactive Drag & Resize on Program Monitor Overlay
+    const pgmMonitor = document.getElementById("pgmMonitor");
+    const ovBox = document.getElementById("pgmOverlayBox");
+    const ovFrame = document.getElementById("pgmOverlayFrame");
+
+    let ovRectPct = { left: 15, top: 15, width: 45, height: 35 };
+    let dragAction = null;
+
+    function renderOverlayBox() {
+      ovBox.style.left = `${ovRectPct.left}%`;
+      ovBox.style.top = `${ovRectPct.top}%`;
+      ovBox.style.width = `${ovRectPct.width}%`;
+      ovBox.style.height = `${ovRectPct.height}%`;
+
+      if (currentOverlayUrl) {
+        if (ovFrame.src !== currentOverlayUrl) ovFrame.src = currentOverlayUrl;
+        ovBox.classList.remove("hidden");
+      } else {
+        ovFrame.src = "";
+        ovBox.classList.add("hidden");
+      }
+    }
+
+    function getPointerXY(e) {
+      const p = e.touches?.[0] || e;
+      return { x: p.clientX, y: p.clientY };
+    }
+
+    function startInteract(e, dir = "move") {
+      e.stopPropagation();
+      const { x, y } = getPointerXY(e);
+      const mRect = pgmMonitor.getBoundingClientRect();
+      dragAction = {
+        dir,
+        startX: x,
+        startY: y,
+        monW: mRect.width || 1,
+        monH: mRect.height || 1,
+        init: { ...ovRectPct }
+      };
+    }
+
+    ovBox.addEventListener("mousedown", (e) => {
+      if (e.target.dataset.dir) startInteract(e, e.target.dataset.dir);
+      else startInteract(e, "move");
+    });
+
+    ovBox.addEventListener("touchstart", (e) => {
+      if (e.target.dataset.dir) startInteract(e, e.target.dataset.dir);
+      else startInteract(e, "move");
+    }, { passive: true });
+
+    function moveInteract(e) {
+      if (!dragAction) return;
+      const { x, y } = getPointerXY(e);
+      const dxPct = ((x - dragAction.startX) / dragAction.monW) * 100;
+      const dyPct = ((y - dragAction.startY) / dragAction.monH) * 100;
+      const init = dragAction.init;
+
+      let left = init.left;
+      let top = init.top;
+      let width = init.width;
+      let height = init.height;
+
+      if (dragAction.dir === "move") {
+        left = Math.max(0, Math.min(100 - width, init.left + dxPct));
+        top = Math.max(0, Math.min(100 - height, init.top + dyPct));
+      } else {
+        if (dragAction.dir.includes("e")) {
+          width = Math.max(10, Math.min(100 - left, init.width + dxPct));
+        }
+        if (dragAction.dir.includes("w")) {
+          const maxShift = init.width - 10;
+          const shift = Math.max(-init.left, Math.min(maxShift, dxPct));
+          left = init.left + shift;
+          width = init.width - shift;
+        }
+        if (dragAction.dir.includes("s")) {
+          height = Math.max(10, Math.min(100 - top, init.height + dyPct));
+        }
+        if (dragAction.dir.includes("n")) {
+          const maxShiftY = init.height - 10;
+          const shiftY = Math.max(-init.top, Math.min(maxShiftY, dyPct));
+          top = init.top + shiftY;
+          height = init.height - shiftY;
+        }
+      }
+
+      ovRectPct = {
+        left: Number(left.toFixed(2)),
+        top: Number(top.toFixed(2)),
+        width: Number(width.toFixed(2)),
+        height: Number(height.toFixed(2))
+      };
+      renderOverlayBox();
+    }
+
+    window.addEventListener("mousemove", moveInteract);
+    window.addEventListener("touchmove", moveInteract, { passive: true });
+    window.addEventListener("mouseup", () => { dragAction = null; });
+    window.addEventListener("touchend", () => { dragAction = null; });
+
+    document.getElementById("resetOverlayBtn").addEventListener("click", () => {
+      ovRectPct = { left: 15, top: 15, width: 45, height: 35 };
+      renderOverlayBox();
+    });
+
+    document.getElementById("saveOverlayBoxBtn").addEventListener("click", async () => {
+      await update(progRef, {
+        overlayUrl: currentOverlayUrl,
+        overlayBox: ovRectPct,
+        updatedAt: Date.now()
+      });
+      alert("Overlay position & size saved.");
+    });
+
     // Program Switcher
     async function pushProgram(overrideLive = null, overrideSource = null) {
       const src = (overrideSource !== null ? overrideSource : document.getElementById("pgmSourceInp").value).trim() || currentSource || "Camera";
@@ -482,6 +641,8 @@
         source: src,
         banner: ban,
         isLive: live,
+        overlayUrl: currentOverlayUrl,
+        overlayBox: ovRectPct,
         updatedAt: Date.now()
       });
     }
@@ -597,6 +758,8 @@
       bannerEl.textContent = isOnAir ? `${currentSource || "PGM"} • ${currentBanner}` : "STANDBY";
       monBox.classList.toggle("live-border", isOnAir);
 
+      renderOverlayBox();
+
       if (currentSource.toLowerCase() === "replay" && replaySrcUrl) {
         pgmVid.srcObject = null;
         if (pgmVid.src !== replaySrcUrl) pgmVid.src = replaySrcUrl;
@@ -615,34 +778,7 @@
       }
     }
 
-    function fitOverlayInSlot(layerEl, boxEl, frameEl, cfg) {
-      const posMap = {
-        "center": ["center", "center"],
-        "top-left": ["flex-start", "flex-start"],
-        "top-right": ["flex-end", "flex-start"],
-        "bottom-left": ["flex-start", "flex-end"],
-        "bottom-right": ["flex-end", "flex-end"]
-      };
-      const [jc, ai] = posMap[cfg.pos || "center"] || ["center", "center"];
-      layerEl.style.justifyContent = jc;
-      layerEl.style.alignItems = ai;
-
-      const stageW = layerEl.clientWidth || 320;
-      const scaleFactor = (stageW / 1280) * (Number(cfg.scale || 100) / 100);
-
-      boxEl.style.width = `${Number(cfg.w || 1280)}px`;
-      boxEl.style.height = `${Number(cfg.h || 720)}px`;
-      boxEl.style.transform = `scale(${scaleFactor.toFixed(4)})`;
-
-      if (cfg.url) {
-        if (frameEl.src !== cfg.url) frameEl.src = cfg.url;
-        boxEl.classList.remove("hidden");
-      } else {
-        frameEl.src = "";
-        boxEl.classList.add("hidden");
-      }
-    }
-
+    // Camera Slots: Overlay URL only + Take to PGM
     function renderSlots() {
       const grid = document.getElementById("multiCamGrid");
       const cams = Object.values(camsData || {}).slice(0, 4);
@@ -681,85 +817,37 @@
 
           <div class="slot-stage">
             <video autoplay playsinline muted></video>
-            <div class="slot-ov-layer">
-              <div class="slot-ov-box hidden"><iframe></iframe></div>
-            </div>
           </div>
 
           <div class="field">
             <label>Overlay URL</label>
             <input type="url" class="s-url" value="${esc(cam.webOverlayUrl || "")}" placeholder="https://..." />
           </div>
-          <div class="grid-2">
-            <div class="field">
-              <label>Position</label>
-              <select class="s-pos">
-                <option value="center" ${(cam.overlayPosition || "center") === "center" ? "selected" : ""}>Center</option>
-                <option value="top-left" ${cam.overlayPosition === "top-left" ? "selected" : ""}>Top Left</option>
-                <option value="top-right" ${cam.overlayPosition === "top-right" ? "selected" : ""}>Top Right</option>
-                <option value="bottom-left" ${cam.overlayPosition === "bottom-left" ? "selected" : ""}>Bottom Left</option>
-                <option value="bottom-right" ${cam.overlayPosition === "bottom-right" ? "selected" : ""}>Bottom Right</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Scale (%)</label>
-              <input type="number" class="s-scale" min="20" max="250" value="${Number(cam.overlayScale || 100)}" />
-            </div>
-            <div class="field">
-              <label>Width (px)</label>
-              <input type="number" class="s-w" min="100" max="3840" value="${Number(cam.overlayWidth || 1280)}" />
-            </div>
-            <div class="field">
-              <label>Height (px)</label>
-              <input type="number" class="s-h" min="100" max="2160" value="${Number(cam.overlayHeight || 720)}" />
-            </div>
-          </div>
 
           <div class="row">
-            <button class="primary sm s-save">Fit &amp; Sync</button>
+            <button class="primary sm s-apply">Show on PGM</button>
             <button class="cut sm s-take">Take to PGM</button>
           </div>
         `;
 
         const vid = card.querySelector("video");
         const rtcEl = card.querySelector(".cam-rtc");
-        const layerEl = card.querySelector(".slot-ov-layer");
-        const boxEl = card.querySelector(".slot-ov-box");
-        const frameEl = card.querySelector("iframe");
-
-        const getCfg = () => ({
-          url: card.querySelector(".s-url").value.trim(),
-          pos: card.querySelector(".s-pos").value,
-          scale: Number(card.querySelector(".s-scale").value || 100),
-          w: Number(card.querySelector(".s-w").value || 1280),
-          h: Number(card.querySelector(".s-h").value || 720)
-        });
-
-        requestAnimationFrame(() => fitOverlayInSlot(layerEl, boxEl, frameEl, getCfg()));
-
-        ["s-url", "s-pos", "s-scale", "s-w", "s-h"].forEach((cls) => {
-          card.querySelector("." + cls).addEventListener("input", () => {
-            fitOverlayInSlot(layerEl, boxEl, frameEl, getCfg());
-          });
-        });
 
         if (cam.isLive && auth.currentUser) {
           attachCameraStream(cam.id, vid, rtcEl);
         }
 
-        card.querySelector(".s-save").addEventListener("click", async () => {
-          const cfg = getCfg();
-          await update(ref(db, `camerastream/cameras/${cam.id}`), {
-            webOverlayUrl: cfg.url,
-            overlayPosition: cfg.pos,
-            overlayScale: cfg.scale,
-            overlayWidth: cfg.w,
-            overlayHeight: cfg.h
-          });
-          alert("Overlay synced.");
+        card.querySelector(".s-apply").addEventListener("click", async () => {
+          const url = card.querySelector(".s-url").value.trim();
+          currentOverlayUrl = url;
+          renderOverlayBox();
+          await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url });
+          await update(progRef, { overlayUrl: url, overlayBox: ovRectPct, updatedAt: Date.now() });
         });
 
         card.querySelector(".s-take").addEventListener("click", async () => {
+          const url = card.querySelector(".s-url").value.trim();
+          currentOverlayUrl = url;
           document.getElementById("pgmSourceInp").value = camTitle;
           await pushProgram(true, camTitle);
         });
@@ -788,6 +876,15 @@
       currentSource = p.source || "";
       currentBanner = p.banner || "LIVE";
       isOnAir = Boolean(p.isLive);
+      if (p.overlayUrl !== undefined) currentOverlayUrl = p.overlayUrl;
+      if (p.overlayBox) {
+        ovRectPct = {
+          left: Number(p.overlayBox.left ?? 15),
+          top: Number(p.overlayBox.top ?? 15),
+          width: Number(p.overlayBox.width ?? 45),
+          height: Number(p.overlayBox.height ?? 35)
+        };
+      }
 
       const badge = document.getElementById("onAirBadge");
       badge.textContent = isOnAir ? `ON AIR • ${currentSource || "PGM"}` : "STANDBY";
