@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Program Output</title>
-  <link rel="manifest" href="./pgm-manifest.json" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PGM Broadcast Output</title>
+  <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#000000" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -14,54 +14,98 @@
       background: #000;
       color: #fff;
       overflow: hidden;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
-    .pgm-full {
+    .stage {
       position: relative;
       width: 100vw;
       height: 100dvh;
-      background: #000;
       overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: #000;
     }
 
-    video#pgmVid {
-      position: relative;
-      width: 100vw;
-      height: 100dvh;
+    video#pgmVideo {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
       display: block;
+      background: #000;
+      transform: translate(-50%, -50%) rotate(0deg) scale(1);
       transform-origin: center center;
-      transition: transform 0.12s ease;
+      will-change: transform;
     }
 
-    video#pgmVid.sideways {
-      width: 100dvh;
-      height: 100vw;
+    .web-layer {
+      position: absolute;
+      z-index: 5;
+      overflow: hidden;
+      pointer-events: none;
     }
 
-    .ov { position: absolute; pointer-events: none; }
-    .ov.web { z-index: 4; }
-    .ov.logo { z-index: 5; }
-    .ov iframe, .ov img { width: 100%; height: 100%; border: 0; display: block; }
-    .ov img { object-fit: contain; }
+    .web-layer iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .logo-layer {
+      position: absolute;
+      z-index: 6;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .logo-layer img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
+    .tap-audio-hint {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 20;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="pgm-full">
-    <video id="pgmVid" autoplay playsinline></video>
-    <div id="webOv" class="ov web hidden"><iframe id="webFrame"></iframe></div>
-    <div id="logoOv" class="ov logo hidden"><img id="logoImg" alt="Logo" /></div>
+  <div id="stage" class="stage">
+    <video id="pgmVideo" autoplay playsinline muted disablepictureinpicture></video>
+
+    <div id="webLayer" class="web-layer hidden">
+      <iframe id="webFrame" scrolling="no" allow="autoplay"></iframe>
+    </div>
+
+    <div id="logoLayer" class="logo-layer hidden">
+      <img id="logoImg" alt="Logo" />
+    </div>
   </div>
+
+  <button id="unmuteBtn" class="tap-audio-hint hidden">Tap for Sound</button>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-    import { getDatabase, ref, set, push, onValue, onChildAdded } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+    import { getDatabase, ref, set, push, onValue, onChildAdded, remove } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyClNm9bSko-k7JhEE7O5AB-C3Cn7oeUtdY",
@@ -79,132 +123,265 @@
 
     const progRef = ref(db, "camerastream/program");
     const camsRef = ref(db, "camerastream/cameras");
+
     const viewerId = "pgm_" + Math.random().toString(36).slice(2, 7);
-    const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-    const peerMap = {};
+    const rtcConfig = {
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+      sdpSemantics: "unified-plan"
+    };
 
-    const pgmVid = document.getElementById("pgmVid");
+    let activeConn = null;
     let camsData = {};
-    let currentSource = "";
     let activeCamId = "";
+    let activeMicCamId = "";
+    let currentSource = "";
+    let overlayUrl = "";
+    let logoSrc = "";
+    let screenRotation = 0;
+    let userUnlockedAudio = false;
 
-    document.body.addEventListener("click", () => {
-      pgmVid.muted = false;
-      pgmVid.play().catch(() => {});
+    let overlayBox = { left: 14, top: 71, width: 72, height: 18 };
+    let logoBox = { left: 78, top: 6, width: 18, height: 18 };
+
+    const stage = document.getElementById("stage");
+    const pgmVideo = document.getElementById("pgmVideo");
+    const webLayer = document.getElementById("webLayer");
+    const webFrame = document.getElementById("webFrame");
+    const logoLayer = document.getElementById("logoLayer");
+    const logoImg = document.getElementById("logoImg");
+    const unmuteBtn = document.getElementById("unmuteBtn");
+
+    function unlockAudio() {
+      userUnlockedAudio = true;
+      unmuteBtn.classList.add("hidden");
+      syncProgram();
+    }
+
+    unmuteBtn.addEventListener("click", unlockAudio);
+    window.addEventListener("pointerdown", () => {
+      if (!userUnlockedAudio) {
+        userUnlockedAudio = true;
+        unmuteBtn.classList.add("hidden");
+        syncProgram();
+      }
     }, { once: true });
 
-    async function connectCam(camId) {
-      if (peerMap[camId]) return peerMap[camId].stream;
+    function applyRotation() {
+      const deg = ((screenRotation % 360) + 360) % 360;
+      screenRotation = deg;
+
+      const w = stage.clientWidth || window.innerWidth || 1;
+      const h = stage.clientHeight || window.innerHeight || 1;
+      const isSideways = (deg === 90 || deg === 270);
+
+      // Fit full screen corners without clipping bottom/edges on 90/270 deg rotation
+      const scale = isSideways ? Math.max(w / h, h / w) : 1;
+      pgmVideo.style.transform = `translate(-50%, -50%) rotate(${deg}deg) scale(${scale.toFixed(3)})`;
+    }
+
+    function applyLayers() {
+      webLayer.style.left = `${overlayBox.left}%`;
+      webLayer.style.top = `${overlayBox.top}%`;
+      webLayer.style.width = `${overlayBox.width}%`;
+      webLayer.style.height = `${overlayBox.height}%`;
+
+      if (overlayUrl) {
+        if (webFrame.src !== overlayUrl) webFrame.src = overlayUrl;
+        webLayer.classList.remove("hidden");
+      } else {
+        webFrame.src = "";
+        webLayer.classList.add("hidden");
+      }
+
+      logoLayer.style.left = `${logoBox.left}%`;
+      logoLayer.style.top = `${logoBox.top}%`;
+      logoLayer.style.width = `${logoBox.width}%`;
+      logoLayer.style.height = `${logoBox.height}%`;
+
+      if (logoSrc) {
+        if (logoImg.src !== logoSrc) logoImg.src = logoSrc;
+        logoLayer.classList.remove("hidden");
+      } else {
+        logoImg.removeAttribute("src");
+        logoLayer.classList.add("hidden");
+      }
+    }
+
+    function getActiveLiveCameras() {
+      return Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive));
+    }
+
+    function findSelectedLiveCam(liveCams) {
+      if (activeCamId) {
+        const byId = liveCams.find((c) => c.id === activeCamId);
+        if (byId) return byId;
+      }
+      if (currentSource) {
+        const byName = liveCams.find((c) => (c.name || c.id).toLowerCase() === currentSource.toLowerCase());
+        if (byName) return byName;
+      }
+      return liveCams[0] || null;
+    }
+
+    async function closeActiveConnection() {
+      if (!activeConn) return;
+      try { activeConn.unsubAns?.(); } catch (_) {}
+      try { activeConn.unsubCand?.(); } catch (_) {}
+      try { activeConn.pc?.close(); } catch (_) {}
+      try { await remove(ref(db, `camerastream/rtc/${activeConn.camId}/viewers/${viewerId}`)); } catch (_) {}
+      activeConn = null;
+    }
+
+    async function ensureOnlyCamConnected(targetCamId) {
+      if (!targetCamId) {
+        await closeActiveConnection();
+        return;
+      }
+      if (activeConn && activeConn.camId === targetCamId) {
+        return;
+      }
+
+      await closeActiveConnection();
+
       const pc = new RTCPeerConnection(rtcConfig);
-      const stream = new MediaStream();
-      const entry = { pc, stream, queue: [] };
-      peerMap[camId] = entry;
+      const remoteStream = new MediaStream();
+      const candQueue = [];
+      const connObj = { camId: targetCamId, pc, stream: remoteStream, unsubAns: null, unsubCand: null };
+      activeConn = connObj;
 
       pc.ontrack = (ev) => {
-        ev.streams[0]?.getTracks().forEach((t) => stream.addTrack(t));
-        renderSource();
+        ev.streams[0]?.getTracks().forEach((t) => {
+          if (!remoteStream.getTracks().some((existing) => existing.id === t.id)) {
+            remoteStream.addTrack(t);
+          }
+        });
+        if (activeConn === connObj) {
+          syncProgram();
+        }
       };
 
-      const basePath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
+      const basePath = `camerastream/rtc/${targetCamId}/viewers/${viewerId}`;
       pc.onicecandidate = (ev) => {
-        if (ev.candidate) {
+        if (ev.candidate && activeConn === connObj) {
           push(ref(db, `${basePath}/viewerCandidates`), ev.candidate.toJSON()).catch(() => {});
         }
       };
 
       const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+      if (activeConn !== connObj) {
+        pc.close();
+        return;
+      }
       await pc.setLocalDescription(offer);
-      await set(ref(db, basePath), { offer: { type: offer.type, sdp: offer.sdp }, createdAt: Date.now() });
 
-      onValue(ref(db, `${basePath}/answer`), async (snap) => {
+      await set(ref(db, basePath), {
+        offer: { type: offer.type, sdp: offer.sdp },
+        createdAt: Date.now()
+      });
+
+      connObj.unsubAns = onValue(ref(db, `${basePath}/answer`), async (snap) => {
         const ans = snap.val();
-        if (ans && !pc.currentRemoteDescription) {
+        if (ans && pc.signalingState !== "closed" && !pc.currentRemoteDescription) {
           await pc.setRemoteDescription(new RTCSessionDescription(ans));
-          while (entry.queue.length) {
-            const c = entry.queue.shift();
+          while (candQueue.length) {
+            const c = candQueue.shift();
             try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
           }
         }
       });
 
-      onChildAdded(ref(db, `${basePath}/senderCandidates`), async (cSnap) => {
+      connObj.unsubCand = onChildAdded(ref(db, `${basePath}/senderCandidates`), async (cSnap) => {
         const c = cSnap.val();
-        if (!c) return;
+        if (!c || pc.signalingState === "closed") return;
         if (pc.remoteDescription) {
           try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
         } else {
-          entry.queue.push(c);
+          candQueue.push(c);
         }
       });
-
-      return stream;
     }
 
-    async function renderSource() {
-      const liveCams = Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive));
-      const matched =
-        (activeCamId && liveCams.find((c) => c.id === activeCamId)) ||
-        liveCams.find((c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()) ||
-        liveCams[0];
+    function syncProgram() {
+      applyRotation();
+      applyLayers();
 
-      if (matched) {
-        const st = await connectCam(matched.id);
-        if (pgmVid.srcObject !== st) {
-          pgmVid.srcObject = st;
+      const liveCams = getActiveLiveCameras();
+      const matchedCam = findSelectedLiveCam(liveCams);
+      const micCam = liveCams.find((c) => c.id === activeMicCamId && c.micEnabled !== false);
+      const shouldHearAudio = Boolean(matchedCam && micCam && micCam.id === matchedCam.id);
+
+      const nextStream = matchedCam && activeConn && activeConn.camId === matchedCam.id && activeConn.stream.getTracks().length
+        ? activeConn.stream
+        : null;
+
+      if (pgmVideo.srcObject !== nextStream) {
+        pgmVideo.srcObject = nextStream;
+        if (nextStream) {
+          pgmVideo.play().catch(() => {});
         }
-        pgmVid.play().catch(() => {});
+      }
+
+      if (!shouldHearAudio) {
+        pgmVideo.muted = true;
+        unmuteBtn.classList.add("hidden");
+      } else if (userUnlockedAudio) {
+        pgmVideo.muted = false;
+        unmuteBtn.classList.add("hidden");
+        pgmVideo.play().catch(() => {});
+      } else {
+        pgmVideo.muted = true;
+        unmuteBtn.classList.remove("hidden");
       }
     }
 
-    onValue(camsRef, (snap) => {
+    window.addEventListener("resize", applyRotation);
+
+    onValue(camsRef, async (snap) => {
       camsData = snap.val() || {};
-      renderSource();
+      const liveCams = getActiveLiveCameras();
+      const matchedCam = findSelectedLiveCam(liveCams);
+      await ensureOnlyCamConnected(matchedCam ? matchedCam.id : "");
+      syncProgram();
     });
 
-    onValue(progRef, (snap) => {
+    onValue(progRef, async (snap) => {
       const p = snap.val();
       if (!p) return;
+
       if (p.activeCamId !== undefined) activeCamId = p.activeCamId || "";
-      if (p.source) currentSource = p.source;
+      if (p.activeMicCamId !== undefined) activeMicCamId = p.activeMicCamId || "";
+      if (p.source !== undefined) currentSource = p.source || "";
+      if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
+      if (p.overlayUrl !== undefined) overlayUrl = p.overlayUrl || "";
+      if (p.logoSrc !== undefined) logoSrc = p.logoSrc || "";
 
-      const deg = ((Number(p.rotation || 0) % 360) + 360) % 360;
-      const isSideways = deg === 90 || deg === 270;
-      pgmVid.classList.toggle("sideways", isSideways);
-      pgmVid.style.transform = `rotate(${deg}deg) scale(1)`;
-
-      const webOv = document.getElementById("webOv");
-      const webFrame = document.getElementById("webFrame");
-      const wBox = p.overlayBox || { left: 0, top: 66, width: 100, height: 34 };
-      webOv.style.left = `${wBox.left ?? 0}%`;
-      webOv.style.top = `${wBox.top ?? 66}%`;
-      webOv.style.width = `${wBox.width ?? 100}%`;
-      webOv.style.height = `${wBox.height ?? 34}%`;
-
-      if (p.overlayUrl) {
-        if (webFrame.src !== p.overlayUrl) webFrame.src = p.overlayUrl;
-        webOv.classList.remove("hidden");
-      } else {
-        webFrame.src = "";
-        webOv.classList.add("hidden");
+      if (p.overlayBox) {
+        overlayBox = {
+          left: Number(p.overlayBox.left ?? 14),
+          top: Number(p.overlayBox.top ?? 71),
+          width: Number(p.overlayBox.width ?? 72),
+          height: Number(p.overlayBox.height ?? 18)
+        };
+      }
+      if (p.logoBox) {
+        logoBox = {
+          left: Number(p.logoBox.left ?? 78),
+          top: Number(p.logoBox.top ?? 6),
+          width: Number(p.logoBox.width ?? 18),
+          height: Number(p.logoBox.height ?? 18)
+        };
       }
 
-      const logoOv = document.getElementById("logoOv");
-      const logoImg = document.getElementById("logoImg");
-      const lBox = p.logoBox || { left: 78, top: 6, width: 18, height: 18 };
-      logoOv.style.left = `${lBox.left ?? 78}%`;
-      logoOv.style.top = `${lBox.top ?? 6}%`;
-      logoOv.style.width = `${lBox.width ?? 18}%`;
-      logoOv.style.height = `${lBox.height ?? 18}%`;
+      const liveCams = getActiveLiveCameras();
+      const matchedCam = findSelectedLiveCam(liveCams);
+      await ensureOnlyCamConnected(matchedCam ? matchedCam.id : "");
+      syncProgram();
+    });
 
-      if (p.logoSrc) {
-        if (logoImg.src !== p.logoSrc) logoImg.src = p.logoSrc;
-        logoOv.classList.remove("hidden");
-      } else {
-        logoImg.removeAttribute("src");
-        logoOv.classList.add("hidden");
+    window.addEventListener("beforeunload", () => {
+      if (activeConn) {
+        remove(ref(db, `camerastream/rtc/${activeConn.camId}/viewers/${viewerId}`)).catch(() => {});
       }
-
-      renderSource();
     });
   </script>
 </body>
