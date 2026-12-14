@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Program Output</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: #000; color: #fff; overflow: hidden; font-family: system-ui, sans-serif; }
+
+    .pgm-full {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+      overflow: hidden;
+    }
+
+    video#pgmVid {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform-origin: center center;
+      transition: transform 0.15s ease;
+    }
+
+    .ov { position: absolute; pointer-events: none; }
+    .ov.web { z-index: 4; }
+    .ov.logo { z-index: 5; }
+    .ov iframe, .ov img { width: 100%; height: 100%; border: 0; display: block; }
+    .ov img { object-fit: contain; }
+
+    .banner {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      z-index: 6;
+      background: rgba(0, 0, 0, 0.72);
+      border-left: 4px solid #2f81f7;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .audio-btn {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 20;
+      background: #2f81f7;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="pgm-full">
+    <video id="pgmVid" autoplay playsinline></video>
+    <div id="webOv" class="ov web hidden"><iframe id="webFrame"></iframe></div>
+    <div id="logoOv" class="ov logo hidden"><img id="logoImg" alt="Logo" /></div>
+    <div id="banner" class="banner">MONITOR</div>
+    <button id="audioBtn" class="audio-btn">Enable Audio</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+    import { getDatabase, ref, set, push, onValue, onChildAdded } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyClNm9bSko-k7JhEE7O5AB-C3Cn7oeUtdY",
+      authDomain: "camerastream-ee6cc.firebaseapp.com",
+      databaseURL: "https://camerastream-ee6cc-default-rtdb.firebaseio.com",
+      projectId: "camerastream-ee6cc",
+      storageBucket: "camerastream-ee6cc.firebasestorage.app",
+      messagingSenderId: "925501543965",
+      appId: "1:925501543965:web:b01da1370d1ff997e2d8f4",
+      measurementId: "G-6TPVP46F0Y"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const progRef = ref(db, "camerastream/program");
+    const camsRef = ref(db, "camerastream/cameras");
+    const viewerId = "pgm_" + Math.random().toString(36).slice(2, 7);
+    const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+    const peerMap = {};
+
+    const pgmVid = document.getElementById("pgmVid");
+    const audioBtn = document.getElementById("audioBtn");
+
+    let camsData = {};
+    let currentSource = "";
+
+    function unmuteAndPlay() {
+      pgmVid.muted = false;
+      pgmVid.play().then(() => {
+        audioBtn.classList.add("hidden");
+      }).catch(() => {});
+    }
+
+    audioBtn.addEventListener("click", unmuteAndPlay);
+    document.body.addEventListener("click", unmuteAndPlay, { once: true });
+
+    async function connectCam(camId) {
+      if (peerMap[camId]) return peerMap[camId].stream;
+      const pc = new RTCPeerConnection(rtcConfig);
+      const stream = new MediaStream();
+      const entry = { pc, stream, queue: [] };
+      peerMap[camId] = entry;
+
+      pc.ontrack = (ev) => {
+        ev.streams[0]?.getTracks().forEach((t) => stream.addTrack(t));
+        renderSource();
+      };
+
+      const basePath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          push(ref(db, `${basePath}/viewerCandidates`), ev.candidate.toJSON()).catch(() => {});
+        }
+      };
+
+      const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+      await pc.setLocalDescription(offer);
+      await set(ref(db, basePath), { offer: { type: offer.type, sdp: offer.sdp }, createdAt: Date.now() });
+
+      onValue(ref(db, `${basePath}/answer`), async (snap) => {
+        const ans = snap.val();
+        if (ans && !pc.currentRemoteDescription) {
+          await pc.setRemoteDescription(new RTCSessionDescription(ans));
+          while (entry.queue.length) {
+            const c = entry.queue.shift();
+            try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+          }
+        }
+      });
+
+      onChildAdded(ref(db, `${basePath}/senderCandidates`), async (cSnap) => {
+        const c = cSnap.val();
+        if (!c) return;
+        if (pc.remoteDescription) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        } else {
+          entry.queue.push(c);
+        }
+      });
+
+      return stream;
+    }
+
+    async function renderSource() {
+      const liveCams = Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive));
+      const matched = liveCams.find(
+        (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
+      ) || liveCams[0];
+
+      if (matched) {
+        const st = await connectCam(matched.id);
+        if (pgmVid.srcObject !== st) {
+          pgmVid.srcObject = st;
+        }
+        pgmVid.play().catch(() => {});
+      }
+    }
+
+    onValue(camsRef, (snap) => {
+      camsData = snap.val() || {};
+      renderSource();
+    });
+
+    onValue(progRef, (snap) => {
+      const p = snap.val();
+      if (!p) return;
+      if (p.source) currentSource = p.source;
+      document.getElementById("banner").textContent = `${currentSource || "PGM"} • ${p.banner || "MONITOR"}`;
+
+      const deg = ((Number(p.rotation || 0) % 360) + 360) % 360;
+      const fillScale = (deg === 90 || deg === 270) ? 1.56 : 1;
+      pgmVid.style.transform = `rotate(${deg}deg) scale(${fillScale})`;
+
+      const webOv = document.getElementById("webOv");
+      const webFrame = document.getElementById("webFrame");
+      const wBox = p.overlayBox || { left: 0, top: 76, width: 100, height: 24 };
+      webOv.style.left = `${wBox.left ?? 0}%`;
+      webOv.style.top = `${wBox.top ?? 76}%`;
+      webOv.style.width = `${wBox.width ?? 100}%`;
+      webOv.style.height = `${wBox.height ?? 24}%`;
+
+      if (p.overlayUrl) {
+        if (webFrame.src !== p.overlayUrl) webFrame.src = p.overlayUrl;
+        webOv.classList.remove("hidden");
+      } else {
+        webFrame.src = "";
+        webOv.classList.add("hidden");
+      }
+
+      const logoOv = document.getElementById("logoOv");
+      const logoImg = document.getElementById("logoImg");
+      const lBox = p.logoBox || { left: 78, top: 6, width: 18, height: 18 };
+      logoOv.style.left = `${lBox.left ?? 78}%`;
+      logoOv.style.top = `${lBox.top ?? 6}%`;
+      logoOv.style.width = `${lBox.width ?? 18}%`;
+      logoOv.style.height = `${lBox.height ?? 18}%`;
+
+      if (p.logoSrc) {
+        if (logoImg.src !== p.logoSrc) logoImg.src = p.logoSrc;
+        logoOv.classList.remove("hidden");
+      } else {
+        logoImg.removeAttribute("src");
+        logoOv.classList.add("hidden");
+      }
+
+      renderSource();
+    });
+  </script>
+</body>
+</html>

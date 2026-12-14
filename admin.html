@@ -317,7 +317,7 @@
   <header class="studio-header">
     <div class="brand-group">
       <span class="brand-title">CAMERASTREAM STUDIO</span>
-      <span id="dbStatus" class="muted">Cams: 0</span>
+      <span id="dbStatus" class="muted">Live Cams: 0</span>
     </div>
     <div class="row">
       <button id="copyPgmUrlBtn" class="primary sm hidden">Copy Program URL</button>
@@ -434,8 +434,8 @@
     <div class="col-stack">
       <section class="panel">
         <div class="panel-head">
-          <span class="panel-title">Connected Cameras</span>
-          <span class="muted">Max 4 Slots</span>
+          <span class="panel-title">Active Live Cameras</span>
+          <span class="muted">Auto-appears when started</span>
         </div>
         <div id="multiCamGrid" class="multicam-grid"></div>
       </section>
@@ -494,6 +494,7 @@
     const viewerId = "studio_" + Math.random().toString(36).slice(2, 7);
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
     const peerMap = {};
+    const recorders = {};
 
     let camsData = {};
     let currentSource = "";
@@ -541,7 +542,7 @@
       document.getElementById("logoutBtn").classList.toggle("hidden", !user);
       copyPgmUrlBtn.classList.toggle("hidden", !user);
       if (user) {
-        renderSlots();
+        renderLiveCameras();
         syncProgramMonitor();
       }
     });
@@ -798,6 +799,47 @@
       syncProgramMonitor();
     });
 
+    function toggleCamRecording(camId, camTitle, btnEl) {
+      const stream = peerMap[camId]?.stream;
+      if (!stream || stream.getTracks().length === 0) {
+        alert("No active stream to record yet.");
+        return;
+      }
+
+      if (recorders[camId] && recorders[camId].recorder.state === "recording") {
+        recorders[camId].recorder.stop();
+        btnEl.textContent = "Record & Save";
+        return;
+      }
+
+      const chunks = [];
+      let recorder;
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch (e) {
+        alert("Recording not supported on this browser: " + e.message);
+        return;
+      }
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${camTitle.replace(/\s+/g, "_")}_${Date.now()}.webm`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      };
+
+      recorders[camId] = { recorder, chunks };
+      recorder.start();
+      btnEl.textContent = "Stop & Download";
+    }
+
     async function attachCameraStream(camId, videoEl, statusEl) {
       if (peerMap[camId]) {
         if (peerMap[camId].stream) {
@@ -861,6 +903,10 @@
       });
     }
 
+    function getActiveLiveCameras() {
+      return Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive));
+    }
+
     function syncProgramMonitor() {
       const srcLabel = document.getElementById("pgmSourceLabel");
       const modeTag = document.getElementById("pgmModeTag");
@@ -884,57 +930,50 @@
       }
 
       pgmVideo.removeAttribute("src");
-      const camList = Object.values(camsData || {});
-      const matchedCam = camList.find(
+      const liveCams = getActiveLiveCameras();
+      const matchedCam = liveCams.find(
         (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
-      ) || camList[0];
+      ) || liveCams[0];
 
       if (matchedCam && peerMap[matchedCam.id]?.stream) {
         if (pgmVideo.srcObject !== peerMap[matchedCam.id].stream) {
           pgmVideo.srcObject = peerMap[matchedCam.id].stream;
         }
         pgmVideo.play().catch(() => {});
+      } else {
+        pgmVideo.srcObject = null;
       }
     }
 
-    function renderSlots() {
+    function renderLiveCameras() {
       const grid = document.getElementById("multiCamGrid");
-      const cams = Object.values(camsData || {}).slice(0, 4);
-      document.getElementById("dbStatus").textContent = `Cams: ${Object.keys(camsData || {}).length}`;
+      const liveCams = getActiveLiveCameras();
+      document.getElementById("dbStatus").textContent = `Live Cams: ${liveCams.length}`;
       grid.innerHTML = "";
 
-      for (let i = 0; i < 4; i++) {
-        const cam = cams[i];
+      if (liveCams.length === 0) {
+        grid.innerHTML = `<p class="muted" style="grid-column: 1 / -1;">No live cameras yet. Start camera on mobile app to appear here.</p>`;
+        return;
+      }
+
+      const activeCam = liveCams.find(
+        (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
+      ) || liveCams[0];
+
+      liveCams.forEach((cam) => {
+        const camTitle = cam.name || cam.id;
         const card = document.createElement("div");
         card.className = "cam-slot";
-
-        if (!cam) {
-          card.innerHTML = `
-            <div class="row" style="justify-content: space-between;">
-              <span class="muted">CAM ${i + 1}</span>
-              <span class="muted">EMPTY SLOT</span>
-            </div>
-            <div class="slot-stage" style="display:flex;align-items:center;justify-content:center;">
-              <span class="muted">Waiting for camera...</span>
-            </div>
-          `;
-          grid.appendChild(card);
-          continue;
-        }
-
-        const camTitle = cam.name || cam.id;
-        const activeCam = Object.values(camsData || {}).find(
-          (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
-        ) || cams[0];
-
         if (activeCam && activeCam.id === cam.id) {
           card.classList.add("active-pgm");
         }
 
+        const isRec = Boolean(recorders[cam.id] && recorders[cam.id].recorder.state === "recording");
+
         card.innerHTML = `
           <div class="row" style="justify-content: space-between;">
             <strong>${esc(camTitle)}</strong>
-            <span class="${cam.isLive ? "live-dot" : "muted"} cam-rtc">${cam.isLive ? "LIVE" : "OFF"}</span>
+            <span class="live-dot cam-rtc">LIVE</span>
           </div>
 
           <div class="slot-stage">
@@ -948,18 +987,18 @@
 
           <div class="row">
             <button class="primary sm s-apply">Show on PGM</button>
-            <button class="cut sm s-take">Take to PGM</button>
+            <button class="warn sm s-rec">${isRec ? "Stop & Download" : "Record & Save"}</button>
           </div>
         `;
 
         const vid = card.querySelector("video");
         const rtcEl = card.querySelector(".cam-rtc");
 
-        if (cam.isLive && auth.currentUser) {
+        if (auth.currentUser) {
           attachCameraStream(cam.id, vid, rtcEl);
         }
 
-        const switchToThisCam = async () => {
+        card.querySelector(".s-apply").addEventListener("click", async () => {
           const url = card.querySelector(".s-url").value.trim();
           if (url) webOverlayUrl = url;
           currentSource = camTitle;
@@ -974,14 +1013,15 @@
             rotation: screenRotation,
             updatedAt: Date.now()
           });
+          renderLiveCameras();
           syncProgramMonitor();
-        };
+        });
 
-        card.querySelector(".s-apply").addEventListener("click", switchToThisCam);
-        card.querySelector(".s-take").addEventListener("click", switchToThisCam);
+        const recBtn = card.querySelector(".s-rec");
+        recBtn.addEventListener("click", () => toggleCamRecording(cam.id, camTitle, recBtn));
 
         grid.appendChild(card);
-      }
+      });
     }
 
     function esc(s) {
@@ -992,11 +1032,11 @@
 
     onValue(camsRef, (snap) => {
       camsData = snap.val() || {};
-      if (!currentSource && Object.keys(camsData).length) {
-        const first = Object.values(camsData)[0];
-        currentSource = first.name || first.id;
+      const liveCams = getActiveLiveCameras();
+      if (!liveCams.some((c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()) && liveCams.length) {
+        currentSource = liveCams[0].name || liveCams[0].id;
       }
-      renderSlots();
+      renderLiveCameras();
       syncProgramMonitor();
     }, () => {
       document.getElementById("dbStatus").textContent = "DB Error";
@@ -1005,7 +1045,7 @@
     onValue(progRef, (snap) => {
       const p = snap.val();
       if (!p) return;
-      currentSource = p.source || currentSource || "";
+      if (p.source) currentSource = p.source;
       currentBanner = p.banner || "MONITOR";
       if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
       if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
@@ -1034,7 +1074,7 @@
         document.getElementById("pgmBannerInp").value = currentBanner;
       }
 
-      renderSlots();
+      renderLiveCameras();
       syncProgramMonitor();
     });
   </script>

@@ -21,7 +21,7 @@
     video#camVideo {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
       transform: rotate(0deg) scale(1);
       transform-origin: center center;
@@ -44,7 +44,6 @@
     }
     .mobile-ov img { object-fit: contain; }
 
-    /* Top Setup + Corner GO LIVE / STOP Bar (Bottom kept clean) */
     .top-bar {
       position: fixed;
       top: 10px;
@@ -63,17 +62,11 @@
       backdrop-filter: blur(6px);
     }
 
-    .setup-group {
+    .setup-group, .action-corner {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-    }
-
-    .action-corner {
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
 
     select, input {
@@ -88,13 +81,25 @@
 
     .cam-btn {
       border-radius: 8px;
-      border: 1px solid transparent;
-      padding: 8px 14px;
-      font-size: 0.84rem;
+      border: 1px solid #2e3b52;
+      background: #1f293b;
+      padding: 8px 11px;
+      font-size: 0.8rem;
       font-weight: 800;
       text-transform: uppercase;
       cursor: pointer;
       color: #fff;
+    }
+
+    .cam-btn.nozoom.active,
+    .cam-btn.mic.on {
+      background: #2f81f7;
+      border-color: #58a6ff;
+    }
+
+    .cam-btn.mic.off {
+      background: #484f58;
+      border-color: #8b949e;
     }
 
     .cam-btn.go {
@@ -143,12 +148,7 @@
 
     <div class="top-bar">
       <div class="setup-group">
-        <select id="camNamePreset" aria-label="Camera Name">
-          <option value="Camera 1">Camera 1</option>
-          <option value="Camera 2">Camera 2</option>
-          <option value="Camera 3">Camera 3</option>
-        </select>
-        <input id="camNameCustom" type="text" placeholder="Custom name" style="width: 105px;" />
+        <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" style="width: 120px;" />
 
         <select id="lensSelect" aria-label="Front or Back Camera">
           <option value="environment">Back Cam</option>
@@ -159,6 +159,8 @@
       </div>
 
       <div class="action-corner">
+        <button id="micToggleBtn" class="cam-btn mic on">Mic On</button>
+        <button id="noZoomBtn" class="cam-btn nozoom active">No Zoom</button>
         <button id="goLiveBtn" class="cam-btn go">GO LIVE</button>
         <button id="stopBtn" class="cam-btn stop" disabled>STOP</button>
       </div>
@@ -194,7 +196,8 @@
     const statusChip = document.getElementById("statusChip");
     const goLiveBtn = document.getElementById("goLiveBtn");
     const stopBtn = document.getElementById("stopBtn");
-    const camNamePreset = document.getElementById("camNamePreset");
+    const noZoomBtn = document.getElementById("noZoomBtn");
+    const micToggleBtn = document.getElementById("micToggleBtn");
     const camNameCustom = document.getElementById("camNameCustom");
     const lensSelect = document.getElementById("lensSelect");
 
@@ -202,23 +205,64 @@
     let isStreaming = false;
     let baseRotation = 90;
     let deviceTiltAngle = 0;
+    let noZoomEnabled = true;
+    let micEnabled = true;
     const senders = {};
 
     function getSelectedCamName() {
-      const custom = camNameCustom.value.trim();
-      return custom || camNamePreset.value || "Camera 1";
+      const val = camNameCustom.value.trim();
+      return val || "Camera 1";
     }
 
-    function applyRotationNoZoom() {
+    function applyMicState() {
+      if (localStream) {
+        localStream.getAudioTracks().forEach((t) => {
+          t.enabled = micEnabled;
+        });
+      }
+      micToggleBtn.textContent = micEnabled ? "Mic On" : "Mic Off";
+      micToggleBtn.classList.toggle("on", micEnabled);
+      micToggleBtn.classList.toggle("off", !micEnabled);
+    }
+
+    micToggleBtn.addEventListener("click", async () => {
+      micEnabled = !micEnabled;
+      applyMicState();
+      if (isStreaming) {
+        await update(camRef, { micEnabled, updatedAt: Date.now() });
+      }
+    });
+
+    function applyNoZoomAndRotation() {
       const total = (((baseRotation + deviceTiltAngle) % 360) + 360) % 360;
+      videoEl.style.objectFit = noZoomEnabled ? "contain" : "cover";
       videoEl.style.transform = `rotate(${total}deg) scale(1)`;
+      noZoomBtn.classList.toggle("active", noZoomEnabled);
       return total;
     }
+
+    async function resetZoomConstraintIfSupported() {
+      if (!localStream) return;
+      const track = localStream.getVideoTracks()[0];
+      if (!track || !track.getCapabilities) return;
+      const caps = track.getCapabilities();
+      if (caps.zoom) {
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min ?? 1 }] });
+        } catch (_) {}
+      }
+    }
+
+    noZoomBtn.addEventListener("click", async () => {
+      noZoomEnabled = true;
+      applyNoZoomAndRotation();
+      await resetZoomConstraintIfSupported();
+    });
 
     function syncDeviceOrientation() {
       const angle = Number(screen.orientation?.angle ?? window.orientation ?? 0);
       deviceTiltAngle = Number.isFinite(angle) ? angle : 0;
-      applyRotationNoZoom();
+      applyNoZoomAndRotation();
     }
 
     window.addEventListener("orientationchange", syncDeviceOrientation);
@@ -265,12 +309,15 @@
       }
       const facingMode = lensSelect.value || "environment";
 
-      // Uses natural camera settings without forced zoom or custom FPS constraints
       localStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode },
         audio: true
       });
       videoEl.srcObject = localStream;
+      applyMicState();
+      if (noZoomEnabled) {
+        await resetZoomConstraintIfSupported();
+      }
 
       const camName = getSelectedCamName();
       isStreaming = true;
@@ -283,8 +330,9 @@
         id: camId,
         name: camName,
         facingMode,
+        micEnabled,
         isLive: true,
-        rotation: applyRotationNoZoom(),
+        rotation: applyNoZoomAndRotation(),
         updatedAt: Date.now()
       });
 
@@ -369,15 +417,13 @@
       }
     });
 
-    async function syncNameChange() {
+    camNameCustom.addEventListener("input", async () => {
       if (isStreaming) {
-        await update(camRef, { name: getSelectedCamName(), updatedAt: Date.now() });
-        statusChip.textContent = `LIVE • ${getSelectedCamName()}`;
+        const nm = getSelectedCamName();
+        await update(camRef, { name: nm, updatedAt: Date.now() });
+        statusChip.textContent = `LIVE • ${nm}`;
       }
-    }
-
-    camNamePreset.addEventListener("change", syncNameChange);
-    camNameCustom.addEventListener("input", syncNameChange);
+    });
 
     onValue(progRef, (snap) => {
       const p = snap.val();
@@ -385,7 +431,7 @@
       if (p.rotation !== undefined && Number(p.rotation) !== 0) {
         baseRotation = Number(p.rotation);
       }
-      applyRotationNoZoom();
+      applyNoZoomAndRotation();
       applySavedOverlays(p);
     });
 
