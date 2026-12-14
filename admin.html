@@ -800,7 +800,10 @@
 
     async function attachCameraStream(camId, videoEl, statusEl) {
       if (peerMap[camId]) {
-        if (peerMap[camId].stream) videoEl.srcObject = peerMap[camId].stream;
+        if (peerMap[camId].stream) {
+          videoEl.srcObject = peerMap[camId].stream;
+          videoEl.play().catch(() => {});
+        }
         return;
       }
 
@@ -813,6 +816,7 @@
       pc.ontrack = (ev) => {
         ev.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t));
         videoEl.srcObject = remoteStream;
+        videoEl.play().catch(() => {});
         syncProgramMonitor();
       };
 
@@ -880,12 +884,16 @@
       }
 
       pgmVideo.removeAttribute("src");
-      const matchedCam = Object.values(camsData).find(
-        (c) => (c.name || c.id).toLowerCase() === currentSource.toLowerCase()
-      ) || Object.values(camsData)[0];
+      const camList = Object.values(camsData || {});
+      const matchedCam = camList.find(
+        (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
+      ) || camList[0];
 
       if (matchedCam && peerMap[matchedCam.id]?.stream) {
-        pgmVideo.srcObject = peerMap[matchedCam.id].stream;
+        if (pgmVideo.srcObject !== peerMap[matchedCam.id].stream) {
+          pgmVideo.srcObject = peerMap[matchedCam.id].stream;
+        }
+        pgmVideo.play().catch(() => {});
       }
     }
 
@@ -915,7 +923,11 @@
         }
 
         const camTitle = cam.name || cam.id;
-        if (currentSource.toLowerCase() === camTitle.toLowerCase()) {
+        const activeCam = Object.values(camsData || {}).find(
+          (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
+        ) || cams[0];
+
+        if (activeCam && activeCam.id === cam.id) {
           card.classList.add("active-pgm");
         }
 
@@ -947,28 +959,26 @@
           attachCameraStream(cam.id, vid, rtcEl);
         }
 
-        card.querySelector(".s-apply").addEventListener("click", async () => {
+        const switchToThisCam = async () => {
           const url = card.querySelector(".s-url").value.trim();
-          webOverlayUrl = url;
-          setLayersEditMode(true);
-          renderLayers();
+          if (url) webOverlayUrl = url;
+          currentSource = camTitle;
+          document.getElementById("pgmSourceInp").value = camTitle;
           await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url });
           await update(progRef, {
-            overlayUrl: url,
+            source: camTitle,
+            overlayUrl: webOverlayUrl,
             overlayBox: rects.web,
             logoSrc: logoOverlaySrc,
             logoBox: rects.logo,
             rotation: screenRotation,
             updatedAt: Date.now()
           });
-        });
+          syncProgramMonitor();
+        };
 
-        card.querySelector(".s-take").addEventListener("click", async () => {
-          const url = card.querySelector(".s-url").value.trim();
-          webOverlayUrl = url;
-          document.getElementById("pgmSourceInp").value = camTitle;
-          await pushProgram(camTitle);
-        });
+        card.querySelector(".s-apply").addEventListener("click", switchToThisCam);
+        card.querySelector(".s-take").addEventListener("click", switchToThisCam);
 
         grid.appendChild(card);
       }
@@ -982,6 +992,10 @@
 
     onValue(camsRef, (snap) => {
       camsData = snap.val() || {};
+      if (!currentSource && Object.keys(camsData).length) {
+        const first = Object.values(camsData)[0];
+        currentSource = first.name || first.id;
+      }
       renderSlots();
       syncProgramMonitor();
     }, () => {
@@ -991,7 +1005,7 @@
     onValue(progRef, (snap) => {
       const p = snap.val();
       if (!p) return;
-      currentSource = p.source || "";
+      currentSource = p.source || currentSource || "";
       currentBanner = p.banner || "MONITOR";
       if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
       if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
