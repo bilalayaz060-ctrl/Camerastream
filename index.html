@@ -25,6 +25,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      z-index: 1;
     }
 
     video#camVideo {
@@ -35,6 +36,7 @@
       display: block;
       transform-origin: center center;
       transition: transform 0.1s ease;
+      z-index: 1;
     }
 
     video#camVideo.rotated-sideways {
@@ -63,7 +65,7 @@
       top: 10px;
       left: 10px;
       right: 10px;
-      z-index: 25;
+      z-index: 9990;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -79,19 +81,19 @@
     }
 
     .menu-btn {
-      width: 38px;
-      height: 36px;
+      width: 40px;
+      height: 38px;
       border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(17, 22, 31, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(17, 22, 31, 0.92);
       color: #fff;
-      font-size: 1.05rem;
+      font-size: 1.1rem;
       font-weight: 800;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      backdrop-filter: blur(6px);
+      touch-action: manipulation;
     }
 
     .cam-btn {
@@ -104,6 +106,7 @@
       text-transform: uppercase;
       cursor: pointer;
       color: #fff;
+      touch-action: manipulation;
     }
 
     .cam-btn.nozoom.active,
@@ -137,32 +140,33 @@
       font-weight: 700;
       padding: 4px 8px;
       border-radius: 999px;
-      background: rgba(17, 22, 31, 0.85);
+      background: rgba(17, 22, 31, 0.9);
       color: #c9d1d9;
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
 
     .status-chip.live {
-      background: rgba(218, 54, 51, 0.9);
+      background: rgba(218, 54, 51, 0.92);
       color: #fff;
     }
 
     .drawer {
       position: fixed;
-      top: 54px;
+      top: 56px;
       left: 10px;
-      z-index: 30;
-      width: 260px;
+      z-index: 9999;
+      width: 270px;
       max-width: calc(100vw - 20px);
-      background: rgba(17, 22, 31, 0.96);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #11161f;
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 12px;
       padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 9px;
-      backdrop-filter: blur(8px);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.75);
+      pointer-events: auto;
+      touch-action: manipulation;
     }
 
     .drawer-field {
@@ -172,20 +176,21 @@
     }
 
     .drawer-field label {
-      font-size: 0.7rem;
-      color: #9ba3b0;
+      font-size: 0.72rem;
+      color: #b4becb;
       font-weight: 700;
     }
 
     select, input {
       width: 100%;
-      border-radius: 7px;
-      border: 1px solid #2e3b52;
-      background: #1a2232;
+      border-radius: 8px;
+      border: 1px solid #384661;
+      background: #1b2436;
       color: #fff;
-      padding: 7px 8px;
-      font-size: 0.8rem;
+      padding: 8px 9px;
+      font-size: 0.84rem;
       font-weight: 600;
+      touch-action: manipulation;
     }
 
     .drawer-row {
@@ -211,67 +216,67 @@
     <div id="mLogoOv" class="mobile-ov logo hidden">
       <img id="mLogoImg" alt="Logo" />
     </div>
+  </div>
 
-    <div class="top-bar">
-      <div class="top-left">
-        <button id="menuToggleBtn" type="button" class="menu-btn" aria-label="Menu">☰</button>
-        <span id="statusChip" class="status-chip">STANDBY</span>
-      </div>
-
-      <div class="top-right">
-        <button id="micToggleBtn" type="button" class="cam-btn mic on">Mic On</button>
-        <button id="goLiveBtn" type="button" class="cam-btn go">GO LIVE</button>
-        <button id="stopBtn" type="button" class="cam-btn stop" disabled>STOP</button>
-      </div>
+  <div class="top-bar">
+    <div class="top-left">
+      <button id="menuToggleBtn" type="button" class="menu-btn" aria-label="Menu">☰</button>
+      <span id="statusChip" class="status-chip">STANDBY</span>
     </div>
 
-    <aside id="sideDrawer" class="drawer hidden">
-      <div class="drawer-field">
-        <label for="camNameCustom">Camera Name</label>
-        <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" />
-      </div>
-
-      <div class="drawer-field">
-        <label for="lensSelect">Front / Back</label>
-        <select id="lensSelect">
-          <option value="environment">Back Cam</option>
-          <option value="user">Front Cam</option>
-        </select>
-      </div>
-
-      <div class="drawer-field">
-        <label for="deviceSelect">Camera Lens</label>
-        <select id="deviceSelect">
-          <option value="">Auto Lens</option>
-        </select>
-      </div>
-
-      <div class="drawer-field">
-        <label for="resSelect">Resolution</label>
-        <select id="resSelect">
-          <option value="auto">Auto Res</option>
-          <option value="1080p">1080p</option>
-          <option value="720p">720p</option>
-        </select>
-      </div>
-
-      <div class="drawer-field">
-        <label for="scaleSelect">Zoom / Scale</label>
-        <select id="scaleSelect">
-          <option value="0.65">0.65x Wide</option>
-          <option value="0.8">0.8x Out</option>
-          <option value="1" selected>1.0x Normal</option>
-          <option value="1.25">1.25x</option>
-          <option value="1.5">1.5x</option>
-        </select>
-      </div>
-
-      <div class="drawer-row">
-        <button id="rotBtn" type="button" class="cam-btn">Rotate 90°</button>
-        <button id="noZoomBtn" type="button" class="cam-btn nozoom active">No Zoom</button>
-      </div>
-    </aside>
+    <div class="top-right">
+      <button id="micToggleBtn" type="button" class="cam-btn mic on">Mic On</button>
+      <button id="goLiveBtn" type="button" class="cam-btn go">GO LIVE</button>
+      <button id="stopBtn" type="button" class="cam-btn stop" disabled>STOP</button>
+    </div>
   </div>
+
+  <aside id="sideDrawer" class="drawer hidden">
+    <div class="drawer-field">
+      <label for="camNameCustom">Camera Name</label>
+      <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" />
+    </div>
+
+    <div class="drawer-field">
+      <label for="lensSelect">Front / Back</label>
+      <select id="lensSelect">
+        <option value="environment">Back Cam</option>
+        <option value="user">Front Cam</option>
+      </select>
+    </div>
+
+    <div class="drawer-field">
+      <label for="deviceSelect">Camera Lens</label>
+      <select id="deviceSelect">
+        <option value="">Auto Lens</option>
+      </select>
+    </div>
+
+    <div class="drawer-field">
+      <label for="resSelect">Resolution</label>
+      <select id="resSelect">
+        <option value="auto">Auto Res</option>
+        <option value="1080p">1080p</option>
+        <option value="720p">720p</option>
+      </select>
+    </div>
+
+    <div class="drawer-field">
+      <label for="scaleSelect">Zoom / Scale</label>
+      <select id="scaleSelect">
+        <option value="0.65">0.65x Wide</option>
+        <option value="0.8">0.8x Out</option>
+        <option value="1" selected>1.0x Normal</option>
+        <option value="1.25">1.25x</option>
+        <option value="1.5">1.5x</option>
+      </select>
+    </div>
+
+    <div class="drawer-row">
+      <button id="rotBtn" type="button" class="cam-btn">Rotate 90°</button>
+      <button id="noZoomBtn" type="button" class="cam-btn nozoom active">No Zoom</button>
+    </div>
+  </aside>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
@@ -298,7 +303,6 @@
     const progRef = ref(db, "camerastream/program");
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
-    const stageEl = document.getElementById("stage");
     const videoEl = document.getElementById("camVideo");
     const statusChip = document.getElementById("statusChip");
     const menuToggleBtn = document.getElementById("menuToggleBtn");
@@ -320,30 +324,17 @@
     let micEnabled = true;
     const senders = {};
 
-    function stopBubble(e) {
-      e.stopPropagation();
-    }
-
-    ["pointerdown", "touchstart", "click"].forEach((evtName) => {
-      sideDrawer.addEventListener(evtName, stopBubble, { passive: true });
-      menuToggleBtn.addEventListener(evtName, stopBubble, { passive: true });
-    });
-
     menuToggleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       sideDrawer.classList.toggle("hidden");
     });
 
-    // Close only when tapping outside the drawer and outside the menu button
-    function handleOutsideTap(e) {
-      if (sideDrawer.classList.contains("hidden")) return;
-      const target = e.target;
-      if (sideDrawer.contains(target) || menuToggleBtn.contains(target)) return;
-      sideDrawer.classList.add("hidden");
-    }
-
-    stageEl.addEventListener("click", handleOutsideTap);
-    videoEl.addEventListener("click", handleOutsideTap);
+    // Tapping on camera video closes the menu; tapping inside the drawer keeps it open
+    videoEl.addEventListener("click", () => {
+      if (!sideDrawer.classList.contains("hidden")) {
+        sideDrawer.classList.add("hidden");
+      }
+    });
 
     function getSelectedCamName() {
       const val = camNameCustom.value.trim();
