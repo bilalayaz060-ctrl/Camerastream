@@ -2,24 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>PGM Broadcast Output</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#000000" />
+  <!-- Android & iOS Fullscreen Standalone App Meta Tags -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
       background: #000;
       color: #fff;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
     .stage {
-      position: relative;
+      position: fixed;
+      inset: 0;
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
       overflow: hidden;
       background: #000;
@@ -85,6 +96,22 @@
       cursor: pointer;
     }
 
+    .fs-btn {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      z-index: 20;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -101,6 +128,7 @@
     </div>
   </div>
 
+  <button id="fsBtn" class="fs-btn">Fullscreen</button>
   <button id="unmuteBtn" class="tap-audio-hint hidden">Tap for Sound</button>
 
   <script type="module">
@@ -150,21 +178,70 @@
     const logoLayer = document.getElementById("logoLayer");
     const logoImg = document.getElementById("logoImg");
     const unmuteBtn = document.getElementById("unmuteBtn");
+    const fsBtn = document.getElementById("fsBtn");
 
+    // --- IMMERSIVE FULLSCREEN LOGIC ---
+    function isFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    async function enterFullscreen() {
+      const elem = document.documentElement;
+      try {
+        if (elem.requestFullscreen) {
+          await elem.requestFullscreen({ navigationUI: "hide" });
+        } else if (elem.webkitRequestFullscreen) {
+          elem.webkitRequestFullscreen();
+        }
+        // Try locking screen cleanly if supported
+        if (screen.orientation && screen.orientation.lock) {
+          // Optional: won't throw errors if browser blocks it
+        }
+      } catch (_) {}
+      updateFsButton();
+    }
+
+    function updateFsButton() {
+      if (isFullscreen()) {
+        fsBtn.classList.add("hidden");
+      } else {
+        fsBtn.classList.remove("hidden");
+      }
+      applyRotation();
+    }
+
+    fsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      enterFullscreen();
+    });
+
+    document.addEventListener("fullscreenchange", updateFsButton);
+    document.addEventListener("webkitfullscreenchange", updateFsButton);
+
+    // Try auto fullscreen if already running in standalone mode
+    if (window.matchMedia("(display-mode: fullscreen)").matches || window.navigator.standalone) {
+      fsBtn.classList.add("hidden");
+    }
+
+    // Unlock audio & trigger fullscreen on first tap anywhere on screen
     function unlockAudio() {
       userUnlockedAudio = true;
       unmuteBtn.classList.add("hidden");
+      enterFullscreen();
       syncProgram();
     }
 
     unmuteBtn.addEventListener("click", unlockAudio);
     window.addEventListener("pointerdown", () => {
+      if (!isFullscreen()) {
+        enterFullscreen();
+      }
       if (!userUnlockedAudio) {
         userUnlockedAudio = true;
         unmuteBtn.classList.add("hidden");
         syncProgram();
       }
-    }, { once: true });
+    });
 
     function applyRotation() {
       const deg = ((screenRotation % 360) + 360) % 360;
