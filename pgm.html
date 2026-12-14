@@ -2,27 +2,45 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Program Output</title>
+  <link rel="manifest" href="./pgm-manifest.json" />
+  <meta name="theme-color" content="#000000" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; background: #000; color: #fff; overflow: hidden; font-family: system-ui, sans-serif; }
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
 
     .pgm-full {
       position: relative;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
       background: #000;
       overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     video#pgmVid {
-      width: 100%;
-      height: 100%;
+      position: absolute;
+      width: 100vw;
+      height: 100dvh;
       object-fit: cover;
       display: block;
       transform-origin: center center;
       transition: transform 0.15s ease;
+    }
+
+    video#pgmVid.sideways {
+      width: 100dvh;
+      height: 100vw;
     }
 
     .ov { position: absolute; pointer-events: none; }
@@ -45,6 +63,21 @@
       pointer-events: none;
     }
 
+    .install-chip {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 15;
+      background: rgba(47, 129, 247, 0.92);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -54,6 +87,7 @@
     <div id="webOv" class="ov web hidden"><iframe id="webFrame"></iframe></div>
     <div id="logoOv" class="ov logo hidden"><img id="logoImg" alt="Logo" /></div>
     <div id="banner" class="banner">MONITOR</div>
+    <button id="installPgmBtn" class="install-chip hidden">Install App</button>
   </div>
 
   <script type="module">
@@ -81,6 +115,23 @@
     const peerMap = {};
 
     const pgmVid = document.getElementById("pgmVid");
+    const installPgmBtn = document.getElementById("installPgmBtn");
+    let deferredPrompt = null;
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installPgmBtn.classList.remove("hidden");
+    });
+
+    installPgmBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice.catch(() => {});
+      deferredPrompt = null;
+      installPgmBtn.classList.add("hidden");
+    });
+
     let camsData = {};
     let currentSource = "";
     let activeCamId = "";
@@ -166,8 +217,9 @@
       document.getElementById("banner").textContent = `${currentSource || "PGM"} • ${p.banner || "MONITOR"}`;
 
       const deg = ((Number(p.rotation || 0) % 360) + 360) % 360;
-      const fillScale = (deg === 90 || deg === 270) ? 1.56 : 1;
-      pgmVid.style.transform = `rotate(${deg}deg) scale(${fillScale})`;
+      const isSideways = deg === 90 || deg === 270;
+      pgmVid.classList.toggle("sideways", isSideways);
+      pgmVid.style.transform = `rotate(${deg}deg) scale(1)`;
 
       const webOv = document.getElementById("webOv");
       const webFrame = document.getElementById("webFrame");

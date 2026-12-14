@@ -2,18 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>CameraStream Mobile</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#090c10" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    html, body { width: 100%; height: 100%; background: #000; color: #fff; overflow: hidden; }
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+    }
 
     .stage {
       position: relative;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
       background: #000;
       overflow: hidden;
       display: flex;
@@ -22,19 +28,13 @@
     }
 
     video#camVideo {
-      position: absolute;
-      width: 100vw;
-      height: 100vh;
-      object-fit: contain;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
       display: block;
-      transform: rotate(0deg) scale(1);
       transform-origin: center center;
-      transition: transform 0.12s ease;
-    }
-
-    video#camVideo.rotated-90 {
-      width: 100vh;
-      height: 100vw;
+      transition: transform 0.1s ease;
     }
 
     .mobile-ov {
@@ -55,19 +55,19 @@
 
     .top-bar {
       position: fixed;
-      top: 10px;
-      left: 10px;
-      right: 10px;
+      top: 8px;
+      left: 8px;
+      right: 8px;
       z-index: 20;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      background: rgba(17, 22, 31, 0.88);
+      gap: 6px;
+      background: rgba(17, 22, 31, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.16);
-      padding: 8px 10px;
-      border-radius: 12px;
+      padding: 6px 8px;
+      border-radius: 10px;
       backdrop-filter: blur(6px);
     }
 
@@ -75,25 +75,25 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
 
     select, input {
-      border-radius: 8px;
+      border-radius: 7px;
       border: 1px solid #2e3b52;
       background: #1a2232;
       color: #fff;
-      padding: 7px 9px;
-      font-size: 0.82rem;
+      padding: 6px 8px;
+      font-size: 0.78rem;
       font-weight: 600;
     }
 
     .cam-btn {
-      border-radius: 8px;
+      border-radius: 7px;
       border: 1px solid #2e3b52;
       background: #1f293b;
-      padding: 8px 11px;
-      font-size: 0.8rem;
+      padding: 7px 10px;
+      font-size: 0.76rem;
       font-weight: 800;
       text-transform: uppercase;
       cursor: pointer;
@@ -127,16 +127,16 @@
     }
 
     .status-chip {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 700;
       padding: 4px 8px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.55);
+      background: rgba(0, 0, 0, 0.6);
       color: #c9d1d9;
     }
 
     .status-chip.live {
-      background: rgba(218, 54, 51, 0.85);
+      background: rgba(218, 54, 51, 0.9);
       color: #fff;
     }
 
@@ -157,11 +157,29 @@
 
     <div class="top-bar">
       <div class="setup-group">
-        <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" style="width: 115px;" />
+        <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" style="width: 96px;" />
 
         <select id="lensSelect" aria-label="Front or Back Camera">
           <option value="environment">Back Cam</option>
           <option value="user">Front Cam</option>
+        </select>
+
+        <select id="deviceSelect" aria-label="Specific Camera Lens">
+          <option value="">Auto Lens</option>
+        </select>
+
+        <select id="resSelect" aria-label="Resolution">
+          <option value="auto">Auto Res</option>
+          <option value="1080p">1080p</option>
+          <option value="720p">720p</option>
+        </select>
+
+        <select id="scaleSelect" aria-label="Zoom Scale">
+          <option value="0.65">0.65x Wide</option>
+          <option value="0.8">0.8x Out</option>
+          <option value="1" selected>1.0x Normal</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
         </select>
 
         <span id="statusChip" class="status-chip">STANDBY</span>
@@ -211,10 +229,13 @@
     const rotBtn = document.getElementById("rotBtn");
     const camNameCustom = document.getElementById("camNameCustom");
     const lensSelect = document.getElementById("lensSelect");
+    const deviceSelect = document.getElementById("deviceSelect");
+    const resSelect = document.getElementById("resSelect");
+    const scaleSelect = document.getElementById("scaleSelect");
 
     let localStream = null;
     let isStreaming = false;
-    let rotationAngle = 0; // Starts straight (0°), rotates cleanly on button/orientation
+    let rotationAngle = 0;
     let micEnabled = true;
     const senders = {};
 
@@ -242,22 +263,30 @@
       }
     });
 
-    function applyRotationNoCrop() {
+    function computeFitTransform() {
       const deg = ((rotationAngle % 360) + 360) % 360;
       rotationAngle = deg;
+      const userScale = Number(scaleSelect.value || 1) || 1;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
       const isSideways = deg === 90 || deg === 270;
-      videoEl.classList.toggle("rotated-90", isSideways);
-      videoEl.style.objectFit = "contain";
-      videoEl.style.transform = `rotate(${deg}deg) scale(1)`;
+
+      // Exact aspect fit so rotated video never clips or leaves half-screen gaps
+      let fitScale = 1;
+      if (isSideways) {
+        fitScale = Math.max(w / h, h / w);
+      }
+
+      const totalScale = (fitScale * userScale).toFixed(3);
+      videoEl.style.objectFit = "cover";
+      videoEl.style.transform = `rotate(${deg}deg) scale(${totalScale})`;
       return deg;
     }
 
-    async function forceMinimumZoom() {
-      applyRotationNoCrop();
+    async function enforceHardwareMinZoom() {
       if (!localStream) return;
       const track = localStream.getVideoTracks()[0];
       if (!track) return;
-
       try {
         if (track.getCapabilities) {
           const caps = track.getCapabilities();
@@ -269,51 +298,69 @@
       } catch (_) {}
     }
 
-    async function findPreferredDeviceId(facingMode) {
-      if (!navigator.mediaDevices?.enumerateDevices) return null;
+    async function populateCameraDevices() {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const cams = devices.filter((d) => d.kind === "videoinput");
-        if (!cams.length) return null;
-
-        const labelMatch = cams.filter((d) => {
-          const lbl = (d.label || "").toLowerCase();
-          if (facingMode === "user") return lbl.includes("front") || lbl.includes("user");
-          return lbl.includes("back") || lbl.includes("rear") || lbl.includes("environment");
+        const prevVal = deviceSelect.value;
+        deviceSelect.innerHTML = `<option value="">Auto Lens</option>`;
+        cams.forEach((c, idx) => {
+          const opt = document.createElement("option");
+          opt.value = c.deviceId;
+          opt.textContent = c.label || `Camera ${idx + 1}`;
+          deviceSelect.appendChild(opt);
         });
-
-        const pool = labelMatch.length ? labelMatch : cams;
-        // Prefer wide/0.6x/1x if labeled, otherwise first matching camera
-        const wide = pool.find((d) => {
-          const lbl = (d.label || "").toLowerCase();
-          return lbl.includes("wide") || lbl.includes("0.6") || lbl.includes("0.5") || lbl.includes("main");
-        });
-        return (wide || pool[0]).deviceId;
-      } catch (_) {
-        return null;
-      }
+        if (prevVal && cams.some((c) => c.deviceId === prevVal)) {
+          deviceSelect.value = prevVal;
+        }
+      } catch (_) {}
     }
 
     noZoomBtn.addEventListener("click", async () => {
+      scaleSelect.value = "1";
       noZoomBtn.classList.add("active");
-      await forceMinimumZoom();
+      computeFitTransform();
+      await enforceHardwareMinZoom();
+    });
+
+    scaleSelect.addEventListener("change", async () => {
+      const isOne = Number(scaleSelect.value) === 1;
+      noZoomBtn.classList.toggle("active", isOne);
+      computeFitTransform();
+      if (isOne) await enforceHardwareMinZoom();
     });
 
     rotBtn.addEventListener("click", async () => {
       rotationAngle = (rotationAngle + 90) % 360;
-      const deg = applyRotationNoCrop();
+      const deg = computeFitTransform();
       if (isStreaming) {
         await update(camRef, { rotation: deg, updatedAt: Date.now() });
       }
     });
 
+    window.addEventListener("resize", computeFitTransform);
     window.addEventListener("orientationchange", () => {
-      const angle = Number(screen.orientation?.angle ?? window.orientation);
-      if (Number.isFinite(angle)) {
-        rotationAngle = angle;
-        applyRotationNoCrop();
-      }
+      setTimeout(computeFitTransform, 120);
     });
+
+    function buildVideoConstraints() {
+      const facingMode = lensSelect.value || "environment";
+      const res = resSelect.value;
+      const chosenId = deviceSelect.value;
+      const constraints = chosenId
+        ? { deviceId: { exact: chosenId } }
+        : { facingMode };
+
+      if (res === "1080p") {
+        constraints.width = { ideal: 1920 };
+        constraints.height = { ideal: 1080 };
+      } else if (res === "720p") {
+        constraints.width = { ideal: 1280 };
+        constraints.height = { ideal: 720 };
+      }
+      return constraints;
+    }
 
     function applySavedOverlays(prog) {
       const mWebOv = document.getElementById("mWebOv");
@@ -355,19 +402,18 @@
         localStream.getTracks().forEach((t) => t.stop());
       }
       const facingMode = lensSelect.value || "environment";
-      const deviceId = await findPreferredDeviceId(facingMode);
-
-      const videoConstraints = deviceId
-        ? { deviceId: { exact: deviceId } }
-        : { facingMode };
 
       localStream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraints,
+        video: buildVideoConstraints(),
         audio: true
       });
+      await populateCameraDevices();
+
       videoEl.srcObject = localStream;
       applyMicState();
-      await forceMinimumZoom();
+      if (Number(scaleSelect.value) === 1) {
+        await enforceHardwareMinZoom();
+      }
 
       const camName = getSelectedCamName();
       isStreaming = true;
@@ -380,9 +426,10 @@
         id: camId,
         name: camName,
         facingMode,
+        resolution: resSelect.value,
         micEnabled,
         isLive: true,
-        rotation: applyRotationNoCrop(),
+        rotation: computeFitTransform(),
         updatedAt: Date.now()
       });
 
@@ -462,9 +509,16 @@
     stopBtn.addEventListener("click", stopLive);
 
     lensSelect.addEventListener("change", () => {
-      if (isStreaming) {
-        startLive().catch(() => {});
-      }
+      deviceSelect.value = "";
+      if (isStreaming) startLive().catch(() => {});
+    });
+
+    deviceSelect.addEventListener("change", () => {
+      if (isStreaming) startLive().catch(() => {});
+    });
+
+    resSelect.addEventListener("change", () => {
+      if (isStreaming) startLive().catch(() => {});
     });
 
     camNameCustom.addEventListener("input", async () => {
@@ -481,7 +535,8 @@
       applySavedOverlays(p);
     });
 
-    applyRotationNoCrop();
+    computeFitTransform();
+    populateCameraDevices();
   </script>
 </body>
 </html>
