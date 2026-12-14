@@ -29,12 +29,18 @@
 
     video#camVideo {
       position: relative;
-      width: 100%;
-      height: 100%;
+      width: 100vw;
+      height: 100dvh;
       object-fit: cover;
       display: block;
+      transform: rotate(0deg) scale(1);
       transform-origin: center center;
       transition: transform 0.1s ease;
+    }
+
+    video#camVideo.rotated-sideways {
+      width: 100dvh;
+      height: 100vw;
     }
 
     .mobile-ov {
@@ -263,23 +269,15 @@
       }
     });
 
-    function computeFitTransform() {
+    function applyVideoLayout() {
       const deg = ((rotationAngle % 360) + 360) % 360;
       rotationAngle = deg;
       const userScale = Number(scaleSelect.value || 1) || 1;
-      const w = window.innerWidth || 1;
-      const h = window.innerHeight || 1;
       const isSideways = deg === 90 || deg === 270;
 
-      // Exact aspect fit so rotated video never clips or leaves half-screen gaps
-      let fitScale = 1;
-      if (isSideways) {
-        fitScale = Math.max(w / h, h / w);
-      }
-
-      const totalScale = (fitScale * userScale).toFixed(3);
+      videoEl.classList.toggle("rotated-sideways", isSideways);
       videoEl.style.objectFit = "cover";
-      videoEl.style.transform = `rotate(${deg}deg) scale(${totalScale})`;
+      videoEl.style.transform = `rotate(${deg}deg) scale(${userScale})`;
       return deg;
     }
 
@@ -320,28 +318,28 @@
     noZoomBtn.addEventListener("click", async () => {
       scaleSelect.value = "1";
       noZoomBtn.classList.add("active");
-      computeFitTransform();
+      applyVideoLayout();
       await enforceHardwareMinZoom();
     });
 
     scaleSelect.addEventListener("change", async () => {
       const isOne = Number(scaleSelect.value) === 1;
       noZoomBtn.classList.toggle("active", isOne);
-      computeFitTransform();
+      applyVideoLayout();
       if (isOne) await enforceHardwareMinZoom();
     });
 
     rotBtn.addEventListener("click", async () => {
       rotationAngle = (rotationAngle + 90) % 360;
-      const deg = computeFitTransform();
+      const deg = applyVideoLayout();
       if (isStreaming) {
         await update(camRef, { rotation: deg, updatedAt: Date.now() });
       }
     });
 
-    window.addEventListener("resize", computeFitTransform);
+    window.addEventListener("resize", applyVideoLayout);
     window.addEventListener("orientationchange", () => {
-      setTimeout(computeFitTransform, 120);
+      setTimeout(applyVideoLayout, 120);
     });
 
     function buildVideoConstraints() {
@@ -429,7 +427,7 @@
         resolution: resSelect.value,
         micEnabled,
         isLive: true,
-        rotation: computeFitTransform(),
+        rotation: applyVideoLayout(),
         updatedAt: Date.now()
       });
 
@@ -535,7 +533,7 @@
       applySavedOverlays(p);
     });
 
-    computeFitTransform();
+    applyVideoLayout();
     populateCameraDevices();
   </script>
 </body>
