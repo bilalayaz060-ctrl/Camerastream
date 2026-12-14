@@ -3,247 +3,529 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CameraStream Studio</title>
+  <title>CameraStream Pro</title>
   <style>
     :root {
-      --bg: #0d1117;
-      --card: #161b22;
-      --card-2: #1f2630;
-      --text: #f0f6fc;
-      --muted: #8b949e;
-      --border: #30363d;
+      --bg: #0b0e13;
+      --panel: #141922;
+      --panel-2: #1c2330;
+      --text: #f3f6fa;
+      --muted: #9aa4b2;
+      --border: #2c3545;
       --accent: #2f81f7;
+      --success: #2ea043;
       --danger: #f85149;
-      --success: #3fb950;
-      --warn: #d29922;
-    }
-
-    [data-theme="light"] {
-      --bg: #f6f8fa;
-      --card: #ffffff;
-      --card-2: #f0f3f6;
-      --text: #1f2328;
-      --muted: #57606a;
-      --border: #d0d7de;
-      --accent: #0969da;
-      --danger: #cf222e;
-      --success: #1a7f37;
-      --warn: #9a6700;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+    html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow-x: hidden; }
 
-    .topbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 10px; padding: 14px 18px; background: var(--card); border-bottom: 1px solid var(--border);
-      position: sticky; top: 0; z-index: 20;
+    /* Fullscreen Camera Stage */
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
-    .badge {
-      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
-      background: rgba(248, 81, 73, 0.15); color: var(--danger); border: 1px solid rgba(248, 81, 73, 0.35);
+    video#camVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
     }
-    .badge.live { background: rgba(63, 185, 80, 0.16); color: var(--success); border-color: rgba(63, 185, 80, 0.4); }
 
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button, input, select {
-      border-radius: 10px; border: 1px solid var(--border); background: var(--card-2);
-      color: var(--text); padding: 10px 12px; font-size: 0.9rem;
+    video#camVideo.fit-cover {
+      object-fit: cover;
     }
+
+    /* Grid & Safe Margins */
+    .grid-lines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.18) 1px, transparent 1px);
+      background-size: 33.33% 33.33%;
+    }
+
+    .safe-margin {
+      position: absolute;
+      inset: 6%;
+      border: 1px dashed rgba(255, 220, 90, 0.55);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Web Overlay Layer */
+    .overlay-stage {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .overlay-box {
+      transform-origin: center center;
+      pointer-events: none;
+    }
+
+    .overlay-box iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: transparent;
+      display: block;
+    }
+
+    .text-banner {
+      position: absolute;
+      left: 16px;
+      bottom: 74px;
+      z-index: 6;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border-left: 4px solid var(--accent);
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    /* Top & Bottom Floating Camera Controls */
+    .cam-top-bar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(20, 25, 34, 0.72);
+      color: #fff;
+      font-size: 1.15rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(20, 25, 34, 0.78);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+    }
+
+    .pill.live {
+      background: rgba(46, 160, 67, 0.28);
+      border-color: var(--success);
+      color: #7ee787;
+    }
+
+    .cam-bottom-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    button, input, select, textarea {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: 0.88rem;
+    }
+
     button { cursor: pointer; font-weight: 600; }
-    button:hover { filter: brightness(1.08); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.success { background: var(--success); border-color: var(--success); color: #fff; }
     button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
     button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-    .wrap { max-width: 1160px; margin: 0 auto; padding: 18px; display: grid; gap: 16px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    /* Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
     }
-    .title { font-weight: 700; font-size: 1rem; display: flex; justify-content: space-between; align-items: center; }
-    .muted { color: var(--muted); font-size: 0.84rem; line-height: 1.4; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
     .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .field label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
 
-    .cam-card {
-      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    /* Screen Lock Overlay */
+    .screen-lock {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .cam-card.program-active { border-color: var(--success); }
-    .cam-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .cam-title { font-weight: 700; }
-    .status-live { color: var(--success); font-size: 0.78rem; font-weight: 700; }
-    .status-off { color: var(--muted); font-size: 0.78rem; font-weight: 700; }
 
-    .video-box {
-      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
-      border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+    /* Admin View */
+    .admin-wrap {
+      min-height: 100vh;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
     }
-    video { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .web-overlay-frame {
-      position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
-      pointer-events: none; background: transparent;
+
+    .admin-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 14px 16px;
+      border-radius: 14px;
     }
-    .text-overlay {
-      position: absolute; left: 14px; bottom: 14px; background: rgba(0, 0, 0, 0.72);
-      color: #fff; padding: 8px 12px; border-radius: 8px; border-left: 4px solid var(--accent);
-      font-weight: 700; font-size: 0.9rem; z-index: 3;
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
+
+    .cam-item-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .hidden { display: none !important; }
-    .auth-box { max-width: 380px; margin: 40px auto; }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span>CameraStream</span>
-      <span id="programBadge" class="badge">STANDBY</span>
+
+  <!-- CAMERA MODE (Default link view) -->
+  <section id="cameraMode" class="stage">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div id="gridOverlay" class="grid-lines hidden"></div>
+    <div id="safeMarginOverlay" class="safe-margin hidden"></div>
+
+    <div id="overlayStage" class="overlay-stage">
+      <div id="overlayBox" class="overlay-box hidden">
+        <iframe id="webOverlayIframe"></iframe>
+      </div>
     </div>
-    <div class="row">
-      <button id="goCameraBtn">Camera Source</button>
-      <button id="goAdminBtn">Admin Panel (#admin)</button>
-      <button id="themeBtn">Theme</button>
-      <button id="logoutBtn" class="hidden">Logout</button>
-    </div>
-  </header>
 
-  <!-- CAMERA SOURCE VIEW (Default route) -->
-  <main id="cameraView" class="wrap">
-    <div class="card">
-      <div class="title">
-        <span>Mobile Camera Source</span>
-        <span id="camLiveState" class="status-off">OFFLINE</span>
-      </div>
-      <p class="muted">Select camera, choose video resolution, and tap Start Live to appear in Admin Panel.</p>
+    <div id="liveBanner" class="text-banner">STANDBY</div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label for="camLabelInput">Camera Name</label>
-          <input id="camLabelInput" type="text" placeholder="e.g. Camera 1" />
-        </div>
-        <div class="field">
-          <label for="resolutionSelect">Video Resolution</label>
-          <select id="resolutionSelect">
-            <option value="1920x1080">1080p Full HD (1920x1080)</option>
-            <option value="1280x720" selected>720p HD (1280x720)</option>
-            <option value="854x480">480p SD (854x480)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="cameraDeviceSelect">Camera Lens / Device</label>
-          <select id="cameraDeviceSelect">
-            <option value="environment">Rear Camera</option>
-            <option value="user">Front Camera</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="video-box">
-        <video id="localVideo" autoplay playsinline muted></video>
-        <iframe id="camWebOverlayFrame" class="web-overlay-frame hidden"></iframe>
-        <div id="camTextOverlay" class="text-overlay">READY</div>
-      </div>
-
+    <div class="cam-top-bar">
       <div class="row">
-        <button id="previewCamBtn" class="primary">Apply & Preview</button>
-        <button id="startLiveBtn" class="success">Start Live</button>
-        <button id="stopLiveBtn" class="danger">Stop Live</button>
+        <button id="openSettingsBtn" class="icon-btn" title="Settings">⚙</button>
+        <span id="camStatusPill" class="pill">OFFLINE</span>
+      </div>
+      <div class="row">
+        <span id="activeLensPill" class="pill">Default Lens</span>
+        <span id="fpsPill" class="pill">30 fps</span>
       </div>
     </div>
-  </main>
 
-  <!-- ADMIN LOGIN VIEW (#admin when logged out) -->
-  <main id="adminLoginView" class="wrap hidden">
-    <div class="card auth-box">
-      <div class="title"><span>Admin Login</span></div>
-      <p class="muted">Sign in with your Firebase Authentication Email and Password.</p>
+    <div class="cam-bottom-bar">
+      <div class="row">
+        <select id="quickLensSelect" title="Select Camera Lens"></select>
+        <select id="quickFpsSelect">
+          <option value="30" selected>30 fps</option>
+          <option value="60">60 fps</option>
+          <option value="24">24 fps</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="quickStartBtn" class="success">Start Live</button>
+        <button id="quickStopBtn" class="danger">Stop Live</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Touch Lock Overlay -->
+  <div id="touchLockScreen" class="screen-lock hidden">
+    <button id="unlockTouchBtn" class="primary">Hold / Tap to Unlock Screen</button>
+  </div>
+
+  <!-- SETTINGS MODAL (Camera, Overlays, Display, Audio) -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="row" style="justify-content: space-between;">
+        <h3>Settings</h3>
+        <button id="closeSettingsBtn">Close</button>
+      </div>
+
+      <div class="tabs">
+        <button class="s-tab active" data-tab="s-camera">Camera</button>
+        <button class="s-tab" data-tab="s-overlays">Overlays</button>
+        <button class="s-tab" data-tab="s-display">Display</button>
+        <button class="s-tab" data-tab="s-audio">Audio</button>
+      </div>
+
+      <!-- Camera Settings -->
+      <div id="s-camera" class="s-panel grid-2">
+        <div class="field">
+          <label for="camNameInput">Camera Name (for Admin Panel)</label>
+          <input id="camNameInput" type="text" placeholder="e.g. Camera 1" />
+        </div>
+        <div class="field">
+          <label for="lensSelect">Active Camera / Lens</label>
+          <select id="lensSelect"></select>
+        </div>
+        <div class="field">
+          <label for="resolutionSelect">Resolution</label>
+          <select id="resolutionSelect">
+            <option value="1920x1080">1080p (1920x1080)</option>
+            <option value="1280x720" selected>720p (1280x720)</option>
+            <option value="854x480">480p (854x480)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cropModeSelect">Framing / Zoom Mode</label>
+          <select id="cropModeSelect">
+            <option value="contain" selected>Full Frame (No Crop / No Extra Zoom)</option>
+            <option value="cover">Fill Screen (Crop Edges)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="zoomSlider">Digital Zoom (<span id="zoomVal">1.0</span>x)</label>
+          <input id="zoomSlider" type="range" min="1" max="5" step="0.1" value="1" />
+        </div>
+        <div class="field">
+          <label for="exposureSlider">Exposure Compensation (<span id="expVal">0</span>)</label>
+          <input id="exposureSlider" type="range" min="-3" max="3" step="0.5" value="0" />
+        </div>
+        <div class="field" style="grid-column: 1 / -1;">
+          <div class="row">
+            <button id="refreshDevicesBtn">Refresh Camera Lenses</button>
+            <button id="applyCamBtn" class="primary">Apply Camera Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overlays Settings (Size, Width, Height, Scale %, Position, Web URL) -->
+      <div id="s-overlays" class="s-panel grid-2 hidden">
+        <div class="field" style="grid-column: 1 / -1;">
+          <label for="webOverlayUrlInput">Web Overlay URL</label>
+          <input id="webOverlayUrlInput" type="url" placeholder="https://..." />
+        </div>
+        <div class="field">
+          <label for="overlayPositionSelect">Position</label>
+          <select id="overlayPositionSelect">
+            <option value="center" selected>Center</option>
+            <option value="top-left">Top Left</option>
+            <option value="top-right">Top Right</option>
+            <option value="bottom-left">Bottom Left</option>
+            <option value="bottom-right">Bottom Right</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="overlayWidthInput">Width (px)</label>
+          <input id="overlayWidthInput" type="number" min="100" max="3840" value="1280" />
+        </div>
+        <div class="field">
+          <label for="overlayHeightInput">Height (px)</label>
+          <input id="overlayHeightInput" type="number" min="100" max="2160" value="720" />
+        </div>
+        <div class="field">
+          <label for="overlayScaleInput">Scale in Percents (<span id="scaleVal">100</span>%)</label>
+          <input id="overlayScaleInput" type="range" min="20" max="250" step="5" value="100" />
+        </div>
+        <div class="field" style="grid-column: 1 / -1;">
+          <label for="overlayCssInput">Custom CSS</label>
+          <textarea id="overlayCssInput" rows="2" placeholder="body { background-color: rgba(0,0,0,0); }"></textarea>
+        </div>
+        <div class="field" style="grid-column: 1 / -1;">
+          <button id="applyOverlayBtn" class="primary">Update Overlay</button>
+        </div>
+      </div>
+
+      <!-- Display Settings -->
+      <div id="s-display" class="s-panel hidden">
+        <div class="row" style="justify-content: space-between; padding: 8px 0;">
+          <span>Grid</span>
+          <input id="toggleGridChk" type="checkbox" />
+        </div>
+        <div class="row" style="justify-content: space-between; padding: 8px 0;">
+          <span>Safe Margins</span>
+          <input id="toggleSafeChk" type="checkbox" />
+        </div>
+        <div class="row" style="justify-content: space-between; padding: 8px 0;">
+          <div>
+            <div>Lock Screen</div>
+            <div class="muted">Block screen touches</div>
+          </div>
+          <button id="enableTouchLockBtn">Lock Touch</button>
+        </div>
+      </div>
+
+      <!-- Audio Settings -->
+      <div id="s-audio" class="s-panel hidden">
+        <div class="field">
+          <label for="audioGainSlider">Input Gain (<span id="gainVal">1.0</span>x)</label>
+          <input id="audioGainSlider" type="range" min="0" max="3" step="0.1" value="1" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN MODE (#admin or ?admin) -->
+  <section id="adminMode" class="admin-wrap hidden">
+    <div class="admin-top">
+      <div class="row">
+        <strong>CameraStream Admin</strong>
+        <span id="adminLiveBadge" class="pill">STANDBY</span>
+      </div>
+      <div class="row">
+        <a href="./" style="color: var(--accent); text-decoration: none; font-size: 0.88rem;">Open Camera Link</a>
+        <button id="adminLogoutBtn" class="hidden">Logout</button>
+      </div>
+    </div>
+
+    <!-- Login Card -->
+    <div id="adminLoginCard" class="card" style="max-width: 400px; margin: 24px auto; width: 100%;">
+      <h3>Admin Sign In</h3>
+      <p class="muted">Sign in with your Firebase Email and Password.</p>
       <div class="field">
-        <label for="loginEmail">Email</label>
-        <input id="loginEmail" type="email" placeholder="admin@example.com" />
+        <label for="admEmail">Email</label>
+        <input id="admEmail" type="email" placeholder="you@example.com" />
       </div>
       <div class="field">
-        <label for="loginPassword">Password</label>
-        <input id="loginPassword" type="password" placeholder="••••••••" />
+        <label for="admPass">Password</label>
+        <input id="admPass" type="password" placeholder="Password" />
       </div>
-      <button id="loginBtn" class="primary">Sign In</button>
-      <p id="authError" class="muted" style="color: var(--danger);"></p>
+      <button id="admLoginBtn" class="primary">Login</button>
+      <p id="admErr" class="muted" style="color: var(--danger);"></p>
     </div>
-  </main>
 
-  <!-- ADMIN CONTROL PANEL VIEW (#admin when logged in) -->
-  <main id="adminPanelView" class="wrap hidden">
-    <div class="grid-2">
-      <!-- Program Output Switcher -->
+    <!-- Dashboard Card -->
+    <div id="adminDashCard" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Program Output Switcher</h3>
+          <div class="row">
+            <button class="prog-btn" data-prog="Camera 1">Camera 1</button>
+            <button class="prog-btn" data-prog="Camera 2">Camera 2</button>
+            <button class="prog-btn" data-prog="Camera 3">Camera 3</button>
+            <button class="prog-btn" data-prog="Replay">Replay</button>
+          </div>
+          <div class="field">
+            <label for="progSourceInput">Active Source</label>
+            <input id="progSourceInput" type="text" />
+          </div>
+          <div class="field">
+            <label for="progBannerInput">Banner Text</label>
+            <input id="progBannerInput" type="text" />
+          </div>
+          <div class="row">
+            <button id="progGoLiveBtn" class="success">Go LIVE</button>
+            <button id="progStopLiveBtn" class="danger">Stop LIVE</button>
+            <button id="progSaveBtn" class="primary">Save</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Stream Keys</h3>
+          <div class="field">
+            <label for="admYtKey">YouTube Stream Key</label>
+            <input id="admYtKey" type="password" />
+          </div>
+          <div class="field">
+            <label for="admFbKey">Facebook Stream Key</label>
+            <input id="admFbKey" type="password" />
+          </div>
+          <button id="admSaveKeysBtn" class="primary">Save Stream Keys</button>
+        </div>
+      </div>
+
       <div class="card">
-        <div class="title">
-          <span>Main Program Switcher</span>
-          <span id="dbConnText" class="muted">Connecting...</span>
-        </div>
-        <p class="muted">Choose what shows on the main live program output.</p>
-
-        <div class="row">
-          <button class="program-source-btn" data-source="Camera 1">Camera 1</button>
-          <button class="program-source-btn" data-source="Camera 2">Camera 2</button>
-          <button class="program-source-btn" data-source="Camera 3">Camera 3</button>
-          <button class="program-source-btn" data-source="Replay">Replay</button>
-        </div>
-
-        <div class="field">
-          <label for="programSourceInput">Active Program Source</label>
-          <input id="programSourceInput" type="text" placeholder="e.g. Camera 1 or Replay" />
-        </div>
-
-        <div class="field">
-          <label for="globalBannerInput">Program Banner Text</label>
-          <input id="globalBannerInput" type="text" placeholder="e.g. LIVE STREAM" />
-        </div>
-
-        <div class="row">
-          <button id="programGoLiveBtn" class="success" style="flex:1;">Go LIVE</button>
-          <button id="programStopLiveBtn" class="danger" style="flex:1;">Stop LIVE</button>
-        </div>
-        <button id="saveProgramBtn" class="primary">Update Program</button>
-      </div>
-
-      <!-- Stream Keys -->
-      <div class="card">
-        <div class="title"><span>YouTube & Facebook Keys</span></div>
-        <p class="muted">Saved in Firebase for your streaming encoder/relay setup.</p>
-        <div class="field">
-          <label for="ytKeyInput">YouTube Stream Key</label>
-          <input id="ytKeyInput" type="password" placeholder="YouTube Stream Key" />
-        </div>
-        <div class="field">
-          <label for="fbKeyInput">Facebook Stream Key</label>
-          <input id="fbKeyInput" type="password" placeholder="Facebook Stream Key" />
-        </div>
-        <button id="saveKeysBtn" class="primary">Save Keys</button>
+        <h3>Connected Cameras & Per-Camera Web Overlays</h3>
+        <div id="admCamerasList" class="grid-2"></div>
       </div>
     </div>
-
-    <!-- Auto-Appearing Cameras & Individual Web Overlays -->
-    <div class="card">
-      <div class="title"><span>Live Cameras & Per-Camera Web Overlays</span></div>
-      <p class="muted">
-        Cameras that start live appear automatically. Set a Web Overlay URL or label for each camera individually.
-      </p>
-      <div id="liveCamerasContainer" class="grid-2">
-        <p class="muted">No active cameras yet.</p>
-      </div>
-    </div>
-  </main>
+  </section>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
     import { getDatabase, ref, set, update, onValue } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
-    import {
-      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyClNm9bSko-k7JhEE7O5AB-C3Cn7oeUtdY",
@@ -264,226 +546,375 @@
     const camerasRef = ref(db, "camerastream/cameras");
     const keysRef = ref(db, "camerastream/keys");
 
-    let currentUser = null;
-    let camerasMap = {};
-    let currentProgramSource = "Camera 1";
-    let currentProgramLive = false;
-    let activeStream = null;
-
-    let camId = localStorage.getItem("cs_device_id");
-    if (!camId) {
-      camId = "cam_" + Math.random().toString(36).slice(2, 7);
-      localStorage.setItem("cs_device_id", camId);
+    let deviceId = localStorage.getItem("cs_dev_id");
+    if (!deviceId) {
+      deviceId = "cam_" + Math.random().toString(36).slice(2, 7);
+      localStorage.setItem("cs_dev_id", deviceId);
     }
 
-    const savedCamName = localStorage.getItem("cs_device_name") || "Camera 1";
-    document.getElementById("camLabelInput").value = savedCamName;
+    let currentStream = null;
+    let audioCtx = null;
+    let gainNode = null;
+    let camerasData = {};
+    let progSource = "Camera 1";
+    let progLive = false;
 
-    // Theme
-    const theme = localStorage.getItem("cs_theme") || "dark";
-    document.documentElement.setAttribute("data-theme", theme);
-    document.getElementById("themeBtn").addEventListener("click", () => {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem("cs_theme", next);
-    });
+    const camNameInput = document.getElementById("camNameInput");
+    camNameInput.value = localStorage.getItem("cs_dev_name") || "Camera 1";
 
-    // Routing: default is Camera Source; #admin or ?admin opens Admin
-    function isAdminRoute() {
-      const h = location.hash.toLowerCase();
-      const q = location.search.toLowerCase();
-      return h.includes("admin") || q.includes("admin");
+    // Route check: #admin or ?admin shows Admin; default shows Camera
+    function syncMode() {
+      const isAdmin = location.hash.toLowerCase().includes("admin") || location.search.toLowerCase().includes("admin");
+      document.getElementById("cameraMode").classList.toggle("hidden", isAdmin);
+      document.getElementById("adminMode").classList.toggle("hidden", !isAdmin);
     }
+    window.addEventListener("hashchange", syncMode);
+    syncMode();
 
-    function renderRoute() {
-      const wantAdmin = isAdminRoute();
-      document.getElementById("cameraView").classList.toggle("hidden", wantAdmin);
-
-      if (!wantAdmin) {
-        document.getElementById("adminLoginView").classList.add("hidden");
-        document.getElementById("adminPanelView").classList.add("hidden");
-        return;
-      }
-
-      if (currentUser) {
-        document.getElementById("adminLoginView").classList.add("hidden");
-        document.getElementById("adminPanelView").classList.remove("hidden");
-      } else {
-        document.getElementById("adminPanelView").classList.add("hidden");
-        document.getElementById("adminLoginView").classList.remove("hidden");
-      }
-    }
-
-    document.getElementById("goCameraBtn").addEventListener("click", () => {
-      location.hash = "";
-      renderRoute();
+    // Settings modal & tabs
+    const settingsModal = document.getElementById("settingsModal");
+    document.getElementById("openSettingsBtn").addEventListener("click", async () => {
+      await listCameraDevices();
+      settingsModal.classList.remove("hidden");
+    });
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => {
+      settingsModal.classList.add("hidden");
     });
 
-    document.getElementById("goAdminBtn").addEventListener("click", () => {
-      location.hash = "#admin";
-      renderRoute();
+    document.querySelectorAll(".s-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".s-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        document.querySelectorAll(".s-panel").forEach((p) => p.classList.add("hidden"));
+        document.getElementById(tab.dataset.tab).classList.remove("hidden");
+      });
     });
 
-    window.addEventListener("hashchange", renderRoute);
-
-    // Auth
-    document.getElementById("loginBtn").addEventListener("click", async () => {
-      const email = document.getElementById("loginEmail").value.trim();
-      const pass = document.getElementById("loginPassword").value;
-      document.getElementById("authError").textContent = "";
+    // Enumerate all available camera lenses (Wide / Main / Front / Back)
+    async function listCameraDevices() {
       try {
-        await signInWithEmailAndPassword(auth, email, pass);
-      } catch (err) {
-        document.getElementById("authError").textContent = err.message;
+        if (!currentStream) {
+          const temp = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          temp.getTracks().forEach((t) => t.stop());
+        }
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === "videoinput");
+
+        const lensSelect = document.getElementById("lensSelect");
+        const quickLensSelect = document.getElementById("quickLensSelect");
+        const prevVal = lensSelect.value || localStorage.getItem("cs_lens_id") || "";
+
+        lensSelect.innerHTML = "";
+        quickLensSelect.innerHTML = "";
+
+        cams.forEach((c, idx) => {
+          const label = c.label || `Camera ${idx + 1}`;
+          const opt1 = new Option(label, c.deviceId);
+          const opt2 = new Option(label, c.deviceId);
+          lensSelect.add(opt1);
+          quickLensSelect.add(opt2);
+        });
+
+        if (prevVal) {
+          lensSelect.value = prevVal;
+          quickLensSelect.value = prevVal;
+        }
+      } catch (e) {
+        console.warn(e);
       }
-    });
+    }
 
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await signOut(auth);
-    });
+    document.getElementById("refreshDevicesBtn").addEventListener("click", listCameraDevices);
 
-    onAuthStateChanged(auth, (user) => {
-      currentUser = user;
-      document.getElementById("logoutBtn").classList.toggle("hidden", !user);
-      renderRoute();
-    });
-
-    // Camera capture with resolution & facing mode
-    async function startCameraPreview() {
-      if (activeStream) {
-        activeStream.getTracks().forEach((t) => t.stop());
-        activeStream = null;
+    async function startStream() {
+      if (currentStream) {
+        currentStream.getTracks().forEach((t) => t.stop());
+        currentStream = null;
       }
 
       const [w, h] = document.getElementById("resolutionSelect").value.split("x").map(Number);
-      const facingMode = document.getElementById("cameraDeviceSelect").value;
+      const fps = Number(document.getElementById("quickFpsSelect").value || 30);
+      const deviceIdSelected = document.getElementById("lensSelect").value || localStorage.getItem("cs_lens_id");
+
+      localStorage.setItem("cs_lens_id", deviceIdSelected || "");
+      document.getElementById("fpsPill").textContent = `${fps} fps`;
+
+      const videoConstraints = {
+        width: { ideal: w },
+        height: { ideal: h },
+        frameRate: { ideal: fps }
+      };
+      if (deviceIdSelected) {
+        videoConstraints.deviceId = { exact: deviceIdSelected };
+      } else {
+        videoConstraints.facingMode = "environment";
+      }
 
       try {
-        activeStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: w }, height: { ideal: h }, facingMode },
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
           audio: true
         });
-        document.getElementById("localVideo").srcObject = activeStream;
+        const videoEl = document.getElementById("camVideo");
+        videoEl.srcObject = currentStream;
+
+        const track = currentStream.getVideoTracks()[0];
+        if (track) {
+          document.getElementById("activeLensPill").textContent = track.label || "Camera Active";
+        }
+
+        setupAudioGain(currentStream);
+        applyZoomAndCrop();
       } catch (err) {
         alert("Camera error: " + err.message);
       }
     }
 
-    document.getElementById("previewCamBtn").addEventListener("click", startCameraPreview);
+    function setupAudioGain(stream) {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+          const src = audioCtx.createMediaStreamSource(stream);
+          gainNode = audioCtx.createGain();
+          src.connect(gainNode);
+        }
+        gainNode.gain.value = Number(document.getElementById("audioGainSlider").value || 1);
+      } catch (e) {}
+    }
 
-    async function setCameraLive(isLive) {
-      const name = document.getElementById("camLabelInput").value.trim() || "Camera";
-      const resolution = document.getElementById("resolutionSelect").value;
-      localStorage.setItem("cs_device_name", name);
+    function applyZoomAndCrop() {
+      const videoEl = document.getElementById("camVideo");
+      const zoom = Number(document.getElementById("zoomSlider").value || 1);
+      const cropMode = document.getElementById("cropModeSelect").value;
 
-      if (isLive && !activeStream) {
-        await startCameraPreview();
+      videoEl.classList.toggle("fit-cover", cropMode === "cover");
+      videoEl.style.transform = `scale(${zoom})`;
+      document.getElementById("zoomVal").textContent = zoom.toFixed(1);
+    }
+
+    document.getElementById("zoomSlider").addEventListener("input", applyZoomAndCrop);
+    document.getElementById("cropModeSelect").addEventListener("change", applyZoomAndCrop);
+    document.getElementById("applyCamBtn").addEventListener("click", async () => {
+      await startStream();
+      settingsModal.classList.add("hidden");
+    });
+
+    document.getElementById("quickLensSelect").addEventListener("change", async (e) => {
+      document.getElementById("lensSelect").value = e.target.value;
+      await startStream();
+    });
+
+    document.getElementById("quickFpsSelect").addEventListener("change", startStream);
+
+    document.getElementById("exposureSlider").addEventListener("input", async (e) => {
+      const val = Number(e.target.value);
+      document.getElementById("expVal").textContent = val;
+      const track = currentStream?.getVideoTracks?.()[0];
+      if (track && track.getCapabilities) {
+        const caps = track.getCapabilities();
+        if (caps.exposureCompensation) {
+          try { await track.applyConstraints({ advanced: [{ exposureCompensation: val }] }); } catch (err) {}
+        }
       }
+    });
 
-      await update(ref(db, `camerastream/cameras/${camId}`), {
-        id: camId,
+    document.getElementById("audioGainSlider").addEventListener("input", (e) => {
+      const g = Number(e.target.value);
+      document.getElementById("gainVal").textContent = g.toFixed(1);
+      if (gainNode) gainNode.gain.value = g;
+    });
+
+    // Overlay size / width / height / scale / position
+    function applyOverlayTransform() {
+      const url = document.getElementById("webOverlayUrlInput").value.trim();
+      const pos = document.getElementById("overlayPositionSelect").value;
+      const w = Number(document.getElementById("overlayWidthInput").value || 1280);
+      const h = Number(document.getElementById("overlayHeightInput").value || 720);
+      const scalePct = Number(document.getElementById("overlayScaleInput").value || 100);
+
+      document.getElementById("scaleVal").textContent = scalePct;
+
+      const stage = document.getElementById("overlayStage");
+      const box = document.getElementById("overlayBox");
+      const frame = document.getElementById("webOverlayIframe");
+
+      const posMap = {
+        "center": ["center", "center"],
+        "top-left": ["flex-start", "flex-start"],
+        "top-right": ["flex-end", "flex-start"],
+        "bottom-left": ["flex-start", "flex-end"],
+        "bottom-right": ["flex-end", "flex-end"]
+      };
+      const [jc, ai] = posMap[pos] || ["center", "center"];
+      stage.style.justifyContent = jc;
+      stage.style.alignItems = ai;
+
+      box.style.width = `${w}px`;
+      box.style.height = `${h}px`;
+      box.style.transform = `scale(${scalePct / 100})`;
+
+      if (url) {
+        if (frame.src !== url) frame.src = url;
+        box.classList.remove("hidden");
+      } else {
+        frame.src = "";
+        box.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("overlayScaleInput").addEventListener("input", applyOverlayTransform);
+    document.getElementById("applyOverlayBtn").addEventListener("click", async () => {
+      applyOverlayTransform();
+      await update(ref(db, `camerastream/cameras/${deviceId}`), {
+        webOverlayUrl: document.getElementById("webOverlayUrlInput").value.trim(),
+        overlayWidth: Number(document.getElementById("overlayWidthInput").value || 1280),
+        overlayHeight: Number(document.getElementById("overlayHeightInput").value || 720),
+        overlayScale: Number(document.getElementById("overlayScaleInput").value || 100),
+        overlayPosition: document.getElementById("overlayPositionSelect").value
+      });
+      settingsModal.classList.add("hidden");
+    });
+
+    // Display toggles & Touch Lock
+    document.getElementById("toggleGridChk").addEventListener("change", (e) => {
+      document.getElementById("gridOverlay").classList.toggle("hidden", !e.target.checked);
+    });
+    document.getElementById("toggleSafeChk").addEventListener("change", (e) => {
+      document.getElementById("safeMarginOverlay").classList.toggle("hidden", !e.target.checked);
+    });
+    document.getElementById("enableTouchLockBtn").addEventListener("click", () => {
+      settingsModal.classList.add("hidden");
+      document.getElementById("touchLockScreen").classList.remove("hidden");
+    });
+    document.getElementById("unlockTouchBtn").addEventListener("click", () => {
+      document.getElementById("touchLockScreen").classList.add("hidden");
+    });
+
+    // Start / Stop Live registration in Firebase
+    async function setLiveState(live) {
+      const name = camNameInput.value.trim() || "Camera";
+      localStorage.setItem("cs_dev_name", name);
+      if (live && !currentStream) await startStream();
+
+      await update(ref(db, `camerastream/cameras/${deviceId}`), {
+        id: deviceId,
         name,
-        resolution,
-        isLive,
+        isLive: live,
         updatedAt: Date.now()
       });
 
-      document.getElementById("camLiveState").textContent = isLive ? "LIVE" : "OFFLINE";
-      document.getElementById("camLiveState").className = isLive ? "status-live" : "status-off";
+      const pill = document.getElementById("camStatusPill");
+      pill.textContent = live ? "LIVE" : "OFFLINE";
+      pill.classList.toggle("live", live);
     }
 
-    document.getElementById("startLiveBtn").addEventListener("click", () => setCameraLive(true));
-    document.getElementById("stopLiveBtn").addEventListener("click", () => setCameraLive(false));
+    document.getElementById("quickStartBtn").addEventListener("click", () => setLiveState(true));
+    document.getElementById("quickStopBtn").addEventListener("click", () => setLiveState(false));
 
-    // Program Switcher buttons
-    document.querySelectorAll(".program-source-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        currentProgramSource = btn.dataset.source;
-        document.getElementById("programSourceInput").value = currentProgramSource;
-        highlightSourceButtons();
+    // Admin Auth & Dashboard
+    document.getElementById("admLoginBtn").addEventListener("click", async () => {
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("admEmail").value.trim(),
+          document.getElementById("admPass").value
+        );
+      } catch (e) {
+        document.getElementById("admErr").textContent = e.message;
+      }
+    });
+
+    document.getElementById("adminLogoutBtn").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, (user) => {
+      document.getElementById("adminLoginCard").classList.toggle("hidden", Boolean(user));
+      document.getElementById("adminDashCard").classList.toggle("hidden", !user);
+      document.getElementById("adminLogoutBtn").classList.toggle("hidden", !user);
+    });
+
+    document.querySelectorAll(".prog-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        progSource = b.dataset.prog;
+        document.getElementById("progSourceInput").value = progSource;
+        document.querySelectorAll(".prog-btn").forEach((x) => x.classList.toggle("active", x.dataset.prog === progSource));
       });
     });
 
-    function highlightSourceButtons() {
-      document.querySelectorAll(".program-source-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.source === currentProgramSource);
-      });
-    }
-
-    async function saveProgramState(overrideLive = null) {
-      const source = document.getElementById("programSourceInput").value.trim() || currentProgramSource;
-      const banner = document.getElementById("globalBannerInput").value.trim() || "LIVE STREAM";
-      const isLive = overrideLive !== null ? overrideLive : currentProgramLive;
-
+    async function saveProg(overrideLive = null) {
       await set(programRef, {
-        source,
-        banner,
-        isLive,
+        source: document.getElementById("progSourceInput").value.trim() || progSource,
+        banner: document.getElementById("progBannerInput").value.trim() || "LIVE",
+        isLive: overrideLive !== null ? overrideLive : progLive,
         updatedAt: Date.now()
       });
     }
 
-    document.getElementById("saveProgramBtn").addEventListener("click", () => saveProgramState());
-    document.getElementById("programGoLiveBtn").addEventListener("click", () => saveProgramState(true));
-    document.getElementById("programStopLiveBtn").addEventListener("click", () => saveProgramState(false));
+    document.getElementById("progSaveBtn").addEventListener("click", () => saveProg());
+    document.getElementById("progGoLiveBtn").addEventListener("click", () => saveProg(true));
+    document.getElementById("progStopLiveBtn").addEventListener("click", () => saveProg(false));
 
-    // Save Stream Keys
-    document.getElementById("saveKeysBtn").addEventListener("click", async () => {
+    document.getElementById("admSaveKeysBtn").addEventListener("click", async () => {
       await set(keysRef, {
-        ytKey: document.getElementById("ytKeyInput").value.trim(),
-        fbKey: document.getElementById("fbKeyInput").value.trim()
+        ytKey: document.getElementById("admYtKey").value.trim(),
+        fbKey: document.getElementById("admFbKey").value.trim()
       });
-      alert("Keys saved.");
+      alert("Saved.");
     });
 
-    // Render auto-appearing cameras + individual web overlay inputs
-    function renderCamerasAdmin() {
-      const box = document.getElementById("liveCamerasContainer");
-      const list = Object.values(camerasMap || {});
+    function renderAdminCams() {
+      const wrap = document.getElementById("admCamerasList");
+      const list = Object.values(camerasData || {});
+      wrap.innerHTML = "";
       if (!list.length) {
-        box.innerHTML = `<p class="muted">No cameras registered yet.</p>`;
+        wrap.innerHTML = `<p class="muted">No cameras active yet.</p>`;
         return;
       }
 
-      box.innerHTML = "";
-      list.forEach((cam) => {
-        const isProgram = currentProgramSource === cam.name;
-        const card = document.createElement("div");
-        card.className = `cam-card ${isProgram ? "program-active" : ""}`;
-        card.innerHTML = `
-          <div class="cam-top">
-            <div>
-              <div class="cam-title">${esc(cam.name || cam.id)}</div>
-              <div class="muted">Res: ${esc(cam.resolution || "720p")}</div>
-            </div>
-            <span class="${cam.isLive ? "status-live" : "status-off"}">${cam.isLive ? "● LIVE" : "○ OFF"}</span>
+      list.forEach((c) => {
+        const box = document.createElement("div");
+        box.className = "cam-item-box";
+        box.innerHTML = `
+          <div class="row" style="justify-content: space-between;">
+            <strong>${esc(c.name || c.id)}</strong>
+            <span class="${c.isLive ? "status-live" : "muted"}">${c.isLive ? "● LIVE" : "○ OFF"}</span>
           </div>
           <div class="field">
-            <label>Web Overlay URL (per camera)</label>
-            <input type="url" class="overlay-url-input" value="${esc(cam.webOverlayUrl || "")}" placeholder="https://..." />
+            <label>Web Overlay URL</label>
+            <input type="url" class="c-url" value="${esc(c.webOverlayUrl || "")}" placeholder="https://..." />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Width (px)</label>
+              <input type="number" class="c-w" value="${Number(c.overlayWidth || 1280)}" />
+            </div>
+            <div class="field">
+              <label>Scale (%)</label>
+              <input type="number" class="c-s" value="${Number(c.overlayScale || 100)}" />
+            </div>
           </div>
           <div class="row">
-            <button class="primary save-overlay-btn">Save Overlay</button>
-            <button class="${isProgram ? "success" : ""}" data-take-program="${esc(cam.name || cam.id)}">
-              ${isProgram ? "On Program" : "Send to Program"}
-            </button>
+            <button class="primary c-save">Save Camera Overlay</button>
+            <button class="c-take">Send to Program</button>
           </div>
         `;
 
-        card.querySelector(".save-overlay-btn").addEventListener("click", async () => {
-          const urlVal = card.querySelector(".overlay-url-input").value.trim();
-          await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: urlVal });
-          alert("Camera overlay saved.");
+        box.querySelector(".c-save").addEventListener("click", async () => {
+          await update(ref(db, `camerastream/cameras/${c.id}`), {
+            webOverlayUrl: box.querySelector(".c-url").value.trim(),
+            overlayWidth: Number(box.querySelector(".c-w").value || 1280),
+            overlayScale: Number(box.querySelector(".c-s").value || 100)
+          });
+          alert("Camera overlay updated.");
         });
 
-        card.querySelector("[data-take-program]").addEventListener("click", async () => {
-          currentProgramSource = cam.name || cam.id;
-          document.getElementById("programSourceInput").value = currentProgramSource;
-          highlightSourceButtons();
-          await update(programRef, { source: currentProgramSource, updatedAt: Date.now() });
+        box.querySelector(".c-take").addEventListener("click", async () => {
+          progSource = c.name || c.id;
+          document.getElementById("progSourceInput").value = progSource;
+          await update(programRef, { source: progSource, updatedAt: Date.now() });
         });
 
-        box.appendChild(card);
+        wrap.appendChild(box);
       });
     }
 
@@ -493,56 +924,52 @@
       }[m]));
     }
 
-    // Listeners
     onValue(camerasRef, (snap) => {
-      document.getElementById("dbConnText").textContent = "DB Connected";
-      camerasMap = snap.val() || {};
-      renderCamerasAdmin();
+      camerasData = snap.val() || {};
+      renderAdminCams();
 
-      const mine = camerasMap[camId];
-      const frame = document.getElementById("camWebOverlayFrame");
-      if (mine && mine.webOverlayUrl) {
-        frame.src = mine.webOverlayUrl;
-        frame.classList.remove("hidden");
-      } else {
-        frame.src = "";
-        frame.classList.add("hidden");
+      const mine = camerasData[deviceId];
+      if (mine) {
+        if (mine.webOverlayUrl !== undefined) document.getElementById("webOverlayUrlInput").value = mine.webOverlayUrl;
+        if (mine.overlayWidth) document.getElementById("overlayWidthInput").value = mine.overlayWidth;
+        if (mine.overlayHeight) document.getElementById("overlayHeightInput").value = mine.overlayHeight;
+        if (mine.overlayScale) document.getElementById("overlayScaleInput").value = mine.overlayScale;
+        if (mine.overlayPosition) document.getElementById("overlayPositionSelect").value = mine.overlayPosition;
+        applyOverlayTransform();
       }
     });
 
     onValue(programRef, (snap) => {
       const p = snap.val();
       if (!p) return;
-      currentProgramSource = p.source || "Camera 1";
-      currentProgramLive = Boolean(p.isLive);
+      progSource = p.source || "Camera 1";
+      progLive = Boolean(p.isLive);
 
-      const badge = document.getElementById("programBadge");
-      badge.textContent = currentProgramLive ? `LIVE • ${currentProgramSource}` : "STANDBY";
-      badge.classList.toggle("live", currentProgramLive);
+      const banner = document.getElementById("liveBanner");
+      banner.textContent = progLive ? `${progSource} • ${p.banner || "LIVE"}` : "STANDBY";
 
-      document.getElementById("camTextOverlay").textContent = p.banner || "LIVE STREAM";
-      if (document.activeElement !== document.getElementById("programSourceInput")) {
-        document.getElementById("programSourceInput").value = currentProgramSource;
+      const badge = document.getElementById("adminLiveBadge");
+      badge.textContent = progLive ? `LIVE • ${progSource}` : "STANDBY";
+      badge.classList.toggle("live", progLive);
+
+      if (document.activeElement !== document.getElementById("progSourceInput")) {
+        document.getElementById("progSourceInput").value = progSource;
       }
-      if (document.activeElement !== document.getElementById("globalBannerInput")) {
-        document.getElementById("globalBannerInput").value = p.banner || "";
+      if (document.activeElement !== document.getElementById("progBannerInput")) {
+        document.getElementById("progBannerInput").value = p.banner || "";
       }
-      highlightSourceButtons();
-      renderCamerasAdmin();
     });
 
     onValue(keysRef, (snap) => {
       const k = snap.val();
       if (!k) return;
-      if (document.activeElement !== document.getElementById("ytKeyInput") && k.ytKey) {
-        document.getElementById("ytKeyInput").value = k.ytKey;
+      if (document.activeElement !== document.getElementById("admYtKey") && k.ytKey) {
+        document.getElementById("admYtKey").value = k.ytKey;
       }
-      if (document.activeElement !== document.getElementById("fbKeyInput") && k.fbKey) {
-        document.getElementById("fbKeyInput").value = k.fbKey;
+      if (document.activeElement !== document.getElementById("admFbKey") && k.fbKey) {
+        document.getElementById("admFbKey").value = k.fbKey;
       }
     });
-
-    renderRoute();
   </script>
 </body>
 </html>
