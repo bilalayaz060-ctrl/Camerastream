@@ -157,7 +157,8 @@
     .ov-box {
       position: absolute;
       min-width: 24px;
-      min-height: 16px;
+      min-height: 14px;
+      touch-action: none;
     }
 
     .ov-box.web-layer { z-index: 6; }
@@ -209,48 +210,49 @@
 
     .logo-layer .ov-chip { background: var(--ok); }
 
-    /* Handles glued flush onto the overlay border */
+    /* Handles glued flush onto the overlay border with easy touch area */
     .r-handle {
       position: absolute;
-      background: var(--accent);
+      background: rgba(47, 129, 247, 0.85);
       z-index: 9;
+      touch-action: none;
     }
-    .logo-layer .r-handle { background: var(--ok); }
+    .logo-layer .r-handle { background: rgba(63, 185, 80, 0.85); }
 
     .r-handle.e {
-      top: 20%;
-      bottom: 20%;
+      top: 18%;
+      bottom: 18%;
       right: 0;
-      width: 6px;
+      width: 12px;
       cursor: ew-resize;
     }
     .r-handle.w {
-      top: 20%;
-      bottom: 20%;
+      top: 18%;
+      bottom: 18%;
       left: 0;
-      width: 6px;
+      width: 12px;
       cursor: ew-resize;
     }
     .r-handle.s {
-      left: 20%;
-      right: 20%;
+      left: 18%;
+      right: 18%;
       bottom: 0;
-      height: 6px;
+      height: 14px;
       cursor: ns-resize;
     }
     .r-handle.n {
-      left: 20%;
-      right: 20%;
+      left: 18%;
+      right: 18%;
       top: 0;
-      height: 6px;
+      height: 12px;
       cursor: ns-resize;
     }
     .r-handle.se {
       right: 0;
       bottom: 0;
-      width: 11px;
-      height: 11px;
-      border-top-left-radius: 4px;
+      width: 18px;
+      height: 18px;
+      border-top-left-radius: 5px;
       cursor: nwse-resize;
     }
 
@@ -411,9 +413,9 @@
         </div>
 
         <div id="pgmMonitor" class="pgm-monitor">
-          <video id="pgmVideo" autoplay playsinline muted controls></video>
+          <video id="pgmVideo" autoplay playsinline muted></video>
 
-          <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left: 0%; top: 66%; width: 100%; height: 34%;">
+          <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left: 0%; top: 72%; width: 100%; height: 28%;">
             <span class="ov-chip">Web Overlay</span>
             <iframe id="webOvFrame"></iframe>
             <div class="r-handle e" data-target="web" data-dir="e"></div>
@@ -450,7 +452,7 @@
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span id="ovModeHint" class="muted">Drag edges/corners directly on the border to resize or move.</span>
+          <span id="ovModeHint" class="muted">Drag border/corner to move or pull bottom edge down, then Save &amp; Sync.</span>
           <div class="row">
             <button id="snapBottomFullBtn" class="sm">Lower Full-Width</button>
             <button id="editLayersBtn" class="sm hidden">Edit Overlays</button>
@@ -581,7 +583,7 @@
     let pendingDeleteCam = null;
 
     let rects = {
-      web: { left: 0, top: 66, width: 100, height: 34 },
+      web: { left: 0, top: 72, width: 100, height: 28 },
       logo: { left: 78, top: 6, width: 18, height: 18 }
     };
 
@@ -661,7 +663,7 @@
       editLayersBtn.classList.toggle("hidden", editing);
       saveLayersBtn.classList.toggle("hidden", !editing);
       ovModeHint.textContent = editing
-        ? "Editing: drag edges/corners directly on the border to resize or move."
+        ? "Editing: drag border/corner to move or pull bottom edge down, then Save & Sync."
         : "Locked: overlay borders hidden. Click Edit Overlays to adjust.";
     }
 
@@ -729,6 +731,7 @@
 
     function onDragMove(e) {
       if (!dragState || !isEditingLayers) return;
+      if (e.cancelable) e.preventDefault();
       const { x, y } = getXY(e);
       const dx = ((x - dragState.startX) / dragState.monW) * 100;
       const dy = ((y - dragState.startY) / dragState.monH) * 100;
@@ -768,12 +771,12 @@
     }
 
     window.addEventListener("mousemove", onDragMove);
-    window.addEventListener("touchmove", onDragMove, { passive: true });
+    window.addEventListener("touchmove", onDragMove, { passive: false });
     window.addEventListener("mouseup", () => { dragState = null; });
     window.addEventListener("touchend", () => { dragState = null; });
 
     document.getElementById("snapBottomFullBtn").addEventListener("click", () => {
-      rects.web = { left: 0, top: 66, width: 100, height: 34 };
+      rects.web = { left: 0, top: 72, width: 100, height: 28 };
       setLayersEditMode(true);
       renderLayers();
     });
@@ -814,7 +817,7 @@
 
     document.getElementById("resetLayersBtn").addEventListener("click", () => {
       rects = {
-        web: { left: 0, top: 66, width: 100, height: 34 },
+        web: { left: 0, top: 72, width: 100, height: 28 },
         logo: { left: 78, top: 6, width: 18, height: 18 }
       };
       setLayersEditMode(true);
@@ -1278,9 +1281,9 @@
       if (p.overlayBox) {
         rects.web = {
           left: Number(p.overlayBox.left ?? 0),
-          top: Number(p.overlayBox.top ?? 66),
+          top: Number(p.overlayBox.top ?? 72),
           width: Number(p.overlayBox.width ?? 100),
-          height: Number(p.overlayBox.height ?? 34)
+          height: Number(p.overlayBox.height ?? 28)
         };
       }
       if (p.logoBox) {
