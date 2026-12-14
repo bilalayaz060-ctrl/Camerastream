@@ -45,21 +45,6 @@
       pointer-events: none;
     }
 
-    .audio-btn {
-      position: fixed;
-      top: 12px;
-      right: 12px;
-      z-index: 20;
-      background: #2f81f7;
-      color: #fff;
-      border: 0;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.8rem;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
     .hidden { display: none !important; }
   </style>
 </head>
@@ -69,7 +54,6 @@
     <div id="webOv" class="ov web hidden"><iframe id="webFrame"></iframe></div>
     <div id="logoOv" class="ov logo hidden"><img id="logoImg" alt="Logo" /></div>
     <div id="banner" class="banner">MONITOR</div>
-    <button id="audioBtn" class="audio-btn">Enable Audio</button>
   </div>
 
   <script type="module">
@@ -97,20 +81,14 @@
     const peerMap = {};
 
     const pgmVid = document.getElementById("pgmVid");
-    const audioBtn = document.getElementById("audioBtn");
-
     let camsData = {};
     let currentSource = "";
+    let activeCamId = "";
 
-    function unmuteAndPlay() {
+    document.body.addEventListener("click", () => {
       pgmVid.muted = false;
-      pgmVid.play().then(() => {
-        audioBtn.classList.add("hidden");
-      }).catch(() => {});
-    }
-
-    audioBtn.addEventListener("click", unmuteAndPlay);
-    document.body.addEventListener("click", unmuteAndPlay, { once: true });
+      pgmVid.play().catch(() => {});
+    }, { once: true });
 
     async function connectCam(camId) {
       if (peerMap[camId]) return peerMap[camId].stream;
@@ -161,9 +139,10 @@
 
     async function renderSource() {
       const liveCams = Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive));
-      const matched = liveCams.find(
-        (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
-      ) || liveCams[0];
+      const matched =
+        (activeCamId && liveCams.find((c) => c.id === activeCamId)) ||
+        liveCams.find((c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()) ||
+        liveCams[0];
 
       if (matched) {
         const st = await connectCam(matched.id);
@@ -182,6 +161,7 @@
     onValue(progRef, (snap) => {
       const p = snap.val();
       if (!p) return;
+      if (p.activeCamId !== undefined) activeCamId = p.activeCamId || "";
       if (p.source) currentSource = p.source;
       document.getElementById("banner").textContent = `${currentSource || "PGM"} • ${p.banner || "MONITOR"}`;
 

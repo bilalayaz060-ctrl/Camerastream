@@ -21,7 +21,7 @@
     video#camVideo {
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       display: block;
       transform: rotate(0deg) scale(1);
       transform-origin: center center;
@@ -91,7 +91,6 @@
       color: #fff;
     }
 
-    .cam-btn.nozoom.active,
     .cam-btn.mic.on {
       background: #2f81f7;
       border-color: #58a6ff;
@@ -160,7 +159,6 @@
 
       <div class="action-corner">
         <button id="micToggleBtn" class="cam-btn mic on">Mic On</button>
-        <button id="noZoomBtn" class="cam-btn nozoom active">No Zoom</button>
         <button id="goLiveBtn" class="cam-btn go">GO LIVE</button>
         <button id="stopBtn" class="cam-btn stop" disabled>STOP</button>
       </div>
@@ -196,7 +194,6 @@
     const statusChip = document.getElementById("statusChip");
     const goLiveBtn = document.getElementById("goLiveBtn");
     const stopBtn = document.getElementById("stopBtn");
-    const noZoomBtn = document.getElementById("noZoomBtn");
     const micToggleBtn = document.getElementById("micToggleBtn");
     const camNameCustom = document.getElementById("camNameCustom");
     const lensSelect = document.getElementById("lensSelect");
@@ -205,7 +202,6 @@
     let isStreaming = false;
     let baseRotation = 90;
     let deviceTiltAngle = 0;
-    let noZoomEnabled = true;
     let micEnabled = true;
     const senders = {};
 
@@ -233,36 +229,17 @@
       }
     });
 
-    function applyNoZoomAndRotation() {
+    function applyFullScreenRotation() {
       const total = (((baseRotation + deviceTiltAngle) % 360) + 360) % 360;
-      videoEl.style.objectFit = noZoomEnabled ? "contain" : "cover";
+      videoEl.style.objectFit = "cover";
       videoEl.style.transform = `rotate(${total}deg) scale(1)`;
-      noZoomBtn.classList.toggle("active", noZoomEnabled);
       return total;
     }
-
-    async function resetZoomConstraintIfSupported() {
-      if (!localStream) return;
-      const track = localStream.getVideoTracks()[0];
-      if (!track || !track.getCapabilities) return;
-      const caps = track.getCapabilities();
-      if (caps.zoom) {
-        try {
-          await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min ?? 1 }] });
-        } catch (_) {}
-      }
-    }
-
-    noZoomBtn.addEventListener("click", async () => {
-      noZoomEnabled = true;
-      applyNoZoomAndRotation();
-      await resetZoomConstraintIfSupported();
-    });
 
     function syncDeviceOrientation() {
       const angle = Number(screen.orientation?.angle ?? window.orientation ?? 0);
       deviceTiltAngle = Number.isFinite(angle) ? angle : 0;
-      applyNoZoomAndRotation();
+      applyFullScreenRotation();
     }
 
     window.addEventListener("orientationchange", syncDeviceOrientation);
@@ -315,9 +292,6 @@
       });
       videoEl.srcObject = localStream;
       applyMicState();
-      if (noZoomEnabled) {
-        await resetZoomConstraintIfSupported();
-      }
 
       const camName = getSelectedCamName();
       isStreaming = true;
@@ -332,7 +306,7 @@
         facingMode,
         micEnabled,
         isLive: true,
-        rotation: applyNoZoomAndRotation(),
+        rotation: applyFullScreenRotation(),
         updatedAt: Date.now()
       });
 
@@ -431,7 +405,7 @@
       if (p.rotation !== undefined && Number(p.rotation) !== 0) {
         baseRotation = Number(p.rotation);
       }
-      applyNoZoomAndRotation();
+      applyFullScreenRotation();
       applySavedOverlays(p);
     });
 

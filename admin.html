@@ -498,6 +498,7 @@
 
     let camsData = {};
     let currentSource = "";
+    let activeCamId = "";
     let currentBanner = "MONITOR";
     let webOverlayUrl = "";
     let logoOverlaySrc = "";
@@ -758,11 +759,13 @@
       });
     });
 
-    async function pushProgram(overrideSource = null) {
+    async function pushProgram(overrideSource = null, overrideCamId = null) {
       const src = (overrideSource !== null ? overrideSource : document.getElementById("pgmSourceInp").value).trim() || currentSource || "Camera";
       const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "MONITOR";
+      const cid = overrideCamId !== null ? overrideCamId : activeCamId;
 
       await set(progRef, {
+        activeCamId: cid,
         source: src,
         banner: ban,
         overlayUrl: webOverlayUrl,
@@ -794,8 +797,10 @@
     });
 
     document.getElementById("playReplayPgmBtn").addEventListener("click", async () => {
+      activeCamId = "";
+      currentSource = "Replay";
       document.getElementById("pgmSourceInp").value = "Replay";
-      await pushProgram("Replay");
+      await pushProgram("Replay", "");
       syncProgramMonitor();
     });
 
@@ -907,16 +912,34 @@
       return Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive));
     }
 
+    function findSelectedLiveCam(liveCams) {
+      if (activeCamId) {
+        const byId = liveCams.find((c) => c.id === activeCamId);
+        if (byId) return byId;
+      }
+      if (currentSource) {
+        const byName = liveCams.find((c) => (c.name || c.id).toLowerCase() === currentSource.toLowerCase());
+        if (byName) return byName;
+      }
+      return liveCams[0] || null;
+    }
+
     function syncProgramMonitor() {
       const srcLabel = document.getElementById("pgmSourceLabel");
       const modeTag = document.getElementById("pgmModeTag");
       const stateTag = document.getElementById("pgmStateTag");
       const bannerEl = document.getElementById("pgmBanner");
 
-      srcLabel.textContent = `Source: ${currentSource || "None"}`;
+      const liveCams = getActiveLiveCameras();
+      const matchedCam = findSelectedLiveCam(liveCams);
+      const displaySource = currentSource.toLowerCase() === "replay"
+        ? "Replay"
+        : (matchedCam ? (matchedCam.name || matchedCam.id) : (currentSource || "None"));
+
+      srcLabel.textContent = `Source: ${displaySource}`;
       modeTag.textContent = currentSource.toLowerCase() === "replay" ? "REPLAY" : "PGM";
       stateTag.textContent = "MONITOR";
-      bannerEl.textContent = `${currentSource || "PGM"} • ${currentBanner}`;
+      bannerEl.textContent = `${displaySource} • ${currentBanner}`;
 
       applyRotationUI();
       renderLayers();
@@ -930,15 +953,8 @@
       }
 
       pgmVideo.removeAttribute("src");
-      const liveCams = getActiveLiveCameras();
-      const matchedCam = liveCams.find(
-        (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
-      ) || liveCams[0];
-
       if (matchedCam && peerMap[matchedCam.id]?.stream) {
-        if (pgmVideo.srcObject !== peerMap[matchedCam.id].stream) {
-          pgmVideo.srcObject = peerMap[matchedCam.id].stream;
-        }
+        pgmVideo.srcObject = peerMap[matchedCam.id].stream;
         pgmVideo.play().catch(() => {});
       } else {
         pgmVideo.srcObject = null;
@@ -956,9 +972,7 @@
         return;
       }
 
-      const activeCam = liveCams.find(
-        (c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()
-      ) || liveCams[0];
+      const activeCam = findSelectedLiveCam(liveCams);
 
       liveCams.forEach((cam) => {
         const camTitle = cam.name || cam.id;
@@ -1001,10 +1015,12 @@
         card.querySelector(".s-apply").addEventListener("click", async () => {
           const url = card.querySelector(".s-url").value.trim();
           if (url) webOverlayUrl = url;
+          activeCamId = cam.id;
           currentSource = camTitle;
           document.getElementById("pgmSourceInp").value = camTitle;
           await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url });
           await update(progRef, {
+            activeCamId: cam.id,
             source: camTitle,
             overlayUrl: webOverlayUrl,
             overlayBox: rects.web,
@@ -1033,7 +1049,8 @@
     onValue(camsRef, (snap) => {
       camsData = snap.val() || {};
       const liveCams = getActiveLiveCameras();
-      if (!liveCams.some((c) => (c.name || c.id).toLowerCase() === (currentSource || "").toLowerCase()) && liveCams.length) {
+      if (!activeCamId && liveCams.length) {
+        activeCamId = liveCams[0].id;
         currentSource = liveCams[0].name || liveCams[0].id;
       }
       renderLiveCameras();
@@ -1045,6 +1062,7 @@
     onValue(progRef, (snap) => {
       const p = snap.val();
       if (!p) return;
+      if (p.activeCamId !== undefined) activeCamId = p.activeCamId || "";
       if (p.source) currentSource = p.source;
       currentBanner = p.banner || "MONITOR";
       if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
