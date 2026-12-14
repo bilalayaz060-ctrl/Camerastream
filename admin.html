@@ -164,14 +164,14 @@
     .ov-box.logo-layer { z-index: 7; }
 
     .ov-box.editing {
-      border: 2px dashed rgba(47, 129, 247, 0.95);
-      background: rgba(47, 129, 247, 0.06);
+      border: 2px solid rgba(47, 129, 247, 0.95);
+      background: rgba(47, 129, 247, 0.05);
       cursor: move;
     }
 
     .ov-box.logo-layer.editing {
       border-color: rgba(63, 185, 80, 0.95);
-      background: rgba(63, 185, 80, 0.06);
+      background: rgba(63, 185, 80, 0.05);
     }
 
     .ov-box.locked {
@@ -194,31 +194,65 @@
 
     .ov-chip {
       position: absolute;
-      top: -22px;
+      top: 0;
       left: 0;
       background: var(--accent);
       color: #fff;
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 5px;
+      padding: 1px 6px;
+      border-bottom-right-radius: 5px;
       pointer-events: none;
       white-space: nowrap;
+      z-index: 8;
     }
 
     .logo-layer .ov-chip { background: var(--ok); }
 
+    /* Handles glued flush onto the overlay border */
     .r-handle {
       position: absolute;
-      background: #fff;
-      border: 1px solid var(--accent);
-      z-index: 8;
+      background: var(--accent);
+      z-index: 9;
     }
-    .r-handle.e { top: 50%; right: -5px; width: 10px; height: 22px; transform: translateY(-50%); border-radius: 4px; cursor: ew-resize; }
-    .r-handle.w { top: 50%; left: -5px; width: 10px; height: 22px; transform: translateY(-50%); border-radius: 4px; cursor: ew-resize; }
-    .r-handle.s { bottom: -5px; left: 50%; width: 22px; height: 10px; transform: translateX(-50%); border-radius: 4px; cursor: ns-resize; }
-    .r-handle.n { top: -5px; left: 50%; width: 22px; height: 10px; transform: translateX(-50%); border-radius: 4px; cursor: ns-resize; }
-    .r-handle.se { right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: 50%; cursor: nwse-resize; }
+    .logo-layer .r-handle { background: var(--ok); }
+
+    .r-handle.e {
+      top: 20%;
+      bottom: 20%;
+      right: 0;
+      width: 6px;
+      cursor: ew-resize;
+    }
+    .r-handle.w {
+      top: 20%;
+      bottom: 20%;
+      left: 0;
+      width: 6px;
+      cursor: ew-resize;
+    }
+    .r-handle.s {
+      left: 20%;
+      right: 20%;
+      bottom: 0;
+      height: 6px;
+      cursor: ns-resize;
+    }
+    .r-handle.n {
+      left: 20%;
+      right: 20%;
+      top: 0;
+      height: 6px;
+      cursor: ns-resize;
+    }
+    .r-handle.se {
+      right: 0;
+      bottom: 0;
+      width: 11px;
+      height: 11px;
+      border-top-left-radius: 4px;
+      cursor: nwse-resize;
+    }
 
     .multicam-grid {
       display: grid;
@@ -416,7 +450,7 @@
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span id="ovModeHint" class="muted">Drag or resize overlays freely to the bottom, then click Save &amp; Sync.</span>
+          <span id="ovModeHint" class="muted">Drag edges/corners directly on the border to resize or move.</span>
           <div class="row">
             <button id="snapBottomFullBtn" class="sm">Lower Full-Width</button>
             <button id="editLayersBtn" class="sm hidden">Edit Overlays</button>
@@ -627,7 +661,7 @@
       editLayersBtn.classList.toggle("hidden", editing);
       saveLayersBtn.classList.toggle("hidden", !editing);
       ovModeHint.textContent = editing
-        ? "Editing: drag or resize freely to the bottom, then click Save & Sync."
+        ? "Editing: drag edges/corners directly on the border to resize or move."
         : "Locked: overlay borders hidden. Click Edit Overlays to adjust.";
     }
 
