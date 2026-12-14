@@ -17,7 +17,6 @@
       --border: #263042;
       --accent: #2f81f7;
       --live: #da3633;
-      --live-bg: rgba(218, 54, 51, 0.18);
       --ok: #2ea043;
       --warn: #d29922;
     }
@@ -41,23 +40,6 @@
 
     .brand-group { display: flex; align-items: center; gap: 10px; }
     .brand-title { font-weight: 800; font-size: 0.98rem; letter-spacing: 0.3px; }
-
-    .badge {
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 0.74rem;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      background: var(--surface-3);
-      color: var(--muted);
-      border: 1px solid var(--border);
-    }
-    .badge.on-air {
-      background: var(--live-bg);
-      color: #ff7b72;
-      border-color: rgba(255, 123, 114, 0.5);
-    }
 
     .auth-shell {
       min-height: calc(100vh - 56px);
@@ -126,14 +108,14 @@
       user-select: none;
       touch-action: none;
     }
-    .pgm-monitor.live-border { border-color: var(--live); }
 
     .pgm-monitor video {
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       display: block;
       pointer-events: none;
+      transform-origin: center center;
       transition: transform 0.15s ease;
     }
 
@@ -174,8 +156,8 @@
 
     .ov-box {
       position: absolute;
-      min-width: 40px;
-      min-height: 24px;
+      min-width: 24px;
+      min-height: 16px;
     }
 
     .ov-box.web-layer { z-index: 6; }
@@ -273,7 +255,7 @@
     .slot-stage video {
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       display: block;
     }
 
@@ -335,10 +317,10 @@
   <header class="studio-header">
     <div class="brand-group">
       <span class="brand-title">CAMERASTREAM STUDIO</span>
-      <span id="onAirBadge" class="badge">STANDBY</span>
       <span id="dbStatus" class="muted">Cams: 0</span>
     </div>
     <div class="row">
+      <button id="copyPgmUrlBtn" class="primary sm hidden">Copy Program URL</button>
       <button id="logoutBtn" class="sm hidden">Logout</button>
     </div>
   </header>
@@ -364,7 +346,7 @@
     <div class="col-stack">
       <section class="panel">
         <div class="panel-head">
-          <span class="panel-title">Program Monitor (Live Output)</span>
+          <span class="panel-title">Program Monitor</span>
           <span id="pgmSourceLabel" class="muted">Source: None</span>
         </div>
 
@@ -393,14 +375,13 @@
 
           <div class="pgm-hud-top">
             <span id="pgmModeTag" class="pgm-tag">PGM</span>
-            <span id="pgmStateTag" class="pgm-tag">STANDBY</span>
+            <span id="pgmStateTag" class="pgm-tag">MONITOR</span>
           </div>
-          <div id="pgmBanner" class="pgm-lower-third">STANDBY</div>
+          <div id="pgmBanner" class="pgm-lower-third">MONITOR</div>
         </div>
 
-        <!-- Screen Rotation Controls -->
         <div class="row" style="justify-content: space-between;">
-          <span id="rotLabel" class="muted">Screen Angle: 0°</span>
+          <span id="rotLabel" class="muted">Screen Angle: 0° (Full Screen)</span>
           <div class="row">
             <button id="rotLeftBtn" class="sm">Rotate -90°</button>
             <button id="rotRightBtn" class="sm">Rotate +90°</button>
@@ -408,9 +389,8 @@
           </div>
         </div>
 
-        <!-- Overlay Placement & Lock Controls -->
         <div class="row" style="justify-content: space-between;">
-          <span id="ovModeHint" class="muted">Drag or resize overlays, or snap Web Overlay full-width to bottom.</span>
+          <span id="ovModeHint" class="muted">Drag or resize overlays freely all the way to the bottom edge.</span>
           <div class="row">
             <button id="snapBottomFullBtn" class="sm">Bottom Full-Width</button>
             <button id="editLayersBtn" class="sm hidden">Edit Overlays</button>
@@ -441,47 +421,12 @@
           </div>
           <div class="field">
             <label for="pgmBannerInp">Banner Text</label>
-            <input id="pgmBannerInp" type="text" placeholder="LIVE" />
+            <input id="pgmBannerInp" type="text" placeholder="MONITOR" />
           </div>
         </div>
 
         <div class="row">
-          <button id="goLiveBtn" class="go">Go LIVE</button>
-          <button id="stopLiveBtn" class="cut">Stop LIVE</button>
           <button id="syncPgmBtn" class="primary">Update Program</button>
-        </div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Facebook &amp; YouTube Destinations</span>
-        </div>
-        <div class="grid-2">
-          <div class="field">
-            <label for="fbUrlInp">Facebook Stream URL (RTMPS)</label>
-            <input id="fbUrlInp" type="url" placeholder="rtmps://live-api-s.facebook.com:443/rtmp/" />
-          </div>
-          <div class="field">
-            <label for="fbKeyInp">Facebook Stream Key</label>
-            <input id="fbKeyInp" type="password" placeholder="Facebook stream key" />
-          </div>
-          <div class="field">
-            <label for="ytUrlInp">YouTube Stream URL (RTMP)</label>
-            <input id="ytUrlInp" type="url" placeholder="rtmp://a.rtmp.youtube.com/live2" />
-          </div>
-          <div class="field">
-            <label for="ytKeyInp">YouTube Stream Key</label>
-            <input id="ytKeyInp" type="password" placeholder="YouTube stream key" />
-          </div>
-          <div class="field" style="grid-column: 1 / -1;">
-            <label for="relayEndpointInp">RTMP Relay Bridge Endpoint (Optional Server URL)</label>
-            <input id="relayEndpointInp" type="url" placeholder="https://your-rtmp-relay.example.com/start" />
-          </div>
-        </div>
-        <div class="row">
-          <button id="saveKeysBtn" class="primary sm">Save URLs &amp; Keys</button>
-          <button id="pushFbRelayBtn" class="go sm">Send FB to Relay</button>
-          <button id="pushYtRelayBtn" class="go sm">Send YT to Relay</button>
         </div>
       </section>
     </div>
@@ -545,7 +490,6 @@
 
     const progRef = ref(db, "camerastream/program");
     const camsRef = ref(db, "camerastream/cameras");
-    const keysRef = ref(db, "camerastream/keys");
 
     const viewerId = "studio_" + Math.random().toString(36).slice(2, 7);
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
@@ -553,8 +497,7 @@
 
     let camsData = {};
     let currentSource = "";
-    let currentBanner = "LIVE";
-    let isOnAir = false;
+    let currentBanner = "MONITOR";
     let webOverlayUrl = "";
     let logoOverlaySrc = "";
     let replaySrcUrl = "";
@@ -581,10 +524,22 @@
 
     document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
 
+    const copyPgmUrlBtn = document.getElementById("copyPgmUrlBtn");
+    copyPgmUrlBtn.addEventListener("click", async () => {
+      const url = new URL("./pgm.html", window.location.href).href;
+      try {
+        await navigator.clipboard.writeText(url);
+        alert("Program URL copied:\n" + url);
+      } catch (_) {
+        prompt("Copy Program URL:", url);
+      }
+    });
+
     onAuthStateChanged(auth, (user) => {
       document.getElementById("loginView").classList.toggle("hidden", Boolean(user));
       document.getElementById("studioView").classList.toggle("hidden", !user);
       document.getElementById("logoutBtn").classList.toggle("hidden", !user);
+      copyPgmUrlBtn.classList.toggle("hidden", !user);
       if (user) {
         renderSlots();
         syncProgramMonitor();
@@ -605,9 +560,9 @@
     function applyRotationUI() {
       const deg = ((screenRotation % 360) + 360) % 360;
       screenRotation = deg;
-      const scale = (deg === 90 || deg === 270) ? 0.65 : 1;
-      pgmVideo.style.transform = `rotate(${deg}deg) scale(${scale})`;
-      rotLabel.textContent = `Screen Angle: ${deg}°`;
+      const fillScale = (deg === 90 || deg === 270) ? 1.56 : 1;
+      pgmVideo.style.transform = `rotate(${deg}deg) scale(${fillScale})`;
+      rotLabel.textContent = `Screen Angle: ${deg}° (Full Screen)`;
     }
 
     async function setAndSyncRotation(nextDeg) {
@@ -630,7 +585,7 @@
       editLayersBtn.classList.toggle("hidden", editing);
       saveLayersBtn.classList.toggle("hidden", !editing);
       ovModeHint.textContent = editing
-        ? "Editing: drag overlays or pull handles, then click Save & Sync."
+        ? "Editing: drag or resize all the way to any edge, then click Save & Sync."
         : "Locked: overlay borders hidden. Click Edit Overlays to adjust.";
     }
 
@@ -707,20 +662,21 @@
       let top = init.top;
       let width = init.width;
       let height = init.height;
+      const minSize = 4;
 
       if (dragState.dir === "move") {
         left = Math.max(0, Math.min(100 - width, init.left + dx));
         top = Math.max(0, Math.min(100 - height, init.top + dy));
       } else {
-        if (dragState.dir.includes("e")) width = Math.max(6, Math.min(100 - left, init.width + dx));
+        if (dragState.dir.includes("e")) width = Math.max(minSize, Math.min(100 - left, init.width + dx));
         if (dragState.dir.includes("w")) {
-          const shift = Math.max(-init.left, Math.min(init.width - 6, dx));
+          const shift = Math.max(-init.left, Math.min(init.width - minSize, dx));
           left = init.left + shift;
           width = init.width - shift;
         }
-        if (dragState.dir.includes("s")) height = Math.max(6, Math.min(100 - top, init.height + dy));
+        if (dragState.dir.includes("s")) height = Math.max(minSize, Math.min(100 - top, init.height + dy));
         if (dragState.dir.includes("n")) {
-          const shiftY = Math.max(-init.top, Math.min(init.height - 6, dy));
+          const shiftY = Math.max(-init.top, Math.min(init.height - minSize, dy));
           top = init.top + shiftY;
           height = init.height - shiftY;
         }
@@ -801,15 +757,13 @@
       });
     });
 
-    async function pushProgram(overrideLive = null, overrideSource = null) {
+    async function pushProgram(overrideSource = null) {
       const src = (overrideSource !== null ? overrideSource : document.getElementById("pgmSourceInp").value).trim() || currentSource || "Camera";
-      const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "LIVE";
-      const live = overrideLive !== null ? overrideLive : isOnAir;
+      const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "MONITOR";
 
       await set(progRef, {
         source: src,
         banner: ban,
-        isLive: live,
         overlayUrl: webOverlayUrl,
         overlayBox: rects.web,
         logoSrc: logoOverlaySrc,
@@ -819,53 +773,7 @@
       });
     }
 
-    document.getElementById("goLiveBtn").addEventListener("click", () => pushProgram(true));
-    document.getElementById("stopLiveBtn").addEventListener("click", () => pushProgram(false));
     document.getElementById("syncPgmBtn").addEventListener("click", () => pushProgram());
-
-    document.getElementById("saveKeysBtn").addEventListener("click", async () => {
-      await set(keysRef, {
-        fbUrl: document.getElementById("fbUrlInp").value.trim(),
-        fbKey: document.getElementById("fbKeyInp").value.trim(),
-        ytUrl: document.getElementById("ytUrlInp").value.trim(),
-        ytKey: document.getElementById("ytKeyInp").value.trim(),
-        relayEndpoint: document.getElementById("relayEndpointInp").value.trim()
-      });
-      alert("Facebook & YouTube destinations saved.");
-    });
-
-    async function triggerRelay(platform) {
-      const endpoint = document.getElementById("relayEndpointInp").value.trim();
-      const rtmpUrl = platform === "fb"
-        ? document.getElementById("fbUrlInp").value.trim()
-        : document.getElementById("ytUrlInp").value.trim();
-      const streamKey = platform === "fb"
-        ? document.getElementById("fbKeyInp").value.trim()
-        : document.getElementById("ytKeyInp").value.trim();
-
-      if (!rtmpUrl || !streamKey) {
-        alert("Please enter both Stream URL and Stream Key first.");
-        return;
-      }
-      if (!endpoint) {
-        alert("Saved. Enter an RTMP Relay Bridge Server URL to trigger external RTMP push.");
-        return;
-      }
-
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ platform, rtmpUrl, streamKey, source: currentSource })
-        });
-        alert(res.ok ? "Relay request sent." : "Relay responded with status " + res.status);
-      } catch (err) {
-        alert("Relay error: " + err.message);
-      }
-    }
-
-    document.getElementById("pushFbRelayBtn").addEventListener("click", () => triggerRelay("fb"));
-    document.getElementById("pushYtRelayBtn").addEventListener("click", () => triggerRelay("yt"));
 
     const replayVideo = document.getElementById("replayVideo");
     document.getElementById("replayFileInp").addEventListener("change", (e) => {
@@ -886,7 +794,7 @@
 
     document.getElementById("playReplayPgmBtn").addEventListener("click", async () => {
       document.getElementById("pgmSourceInp").value = "Replay";
-      await pushProgram(true, "Replay");
+      await pushProgram("Replay");
       syncProgramMonitor();
     });
 
@@ -954,13 +862,11 @@
       const modeTag = document.getElementById("pgmModeTag");
       const stateTag = document.getElementById("pgmStateTag");
       const bannerEl = document.getElementById("pgmBanner");
-      const monBox = document.getElementById("pgmMonitor");
 
       srcLabel.textContent = `Source: ${currentSource || "None"}`;
       modeTag.textContent = currentSource.toLowerCase() === "replay" ? "REPLAY" : "PGM";
-      stateTag.textContent = isOnAir ? "ON AIR" : "STANDBY";
-      bannerEl.textContent = isOnAir ? `${currentSource || "PGM"} • ${currentBanner}` : "STANDBY";
-      monBox.classList.toggle("live-border", isOnAir);
+      stateTag.textContent = "MONITOR";
+      bannerEl.textContent = `${currentSource || "PGM"} • ${currentBanner}`;
 
       applyRotationUI();
       renderLayers();
@@ -1061,7 +967,7 @@
           const url = card.querySelector(".s-url").value.trim();
           webOverlayUrl = url;
           document.getElementById("pgmSourceInp").value = camTitle;
-          await pushProgram(true, camTitle);
+          await pushProgram(camTitle);
         });
 
         grid.appendChild(card);
@@ -1086,8 +992,7 @@
       const p = snap.val();
       if (!p) return;
       currentSource = p.source || "";
-      currentBanner = p.banner || "LIVE";
-      isOnAir = Boolean(p.isLive);
+      currentBanner = p.banner || "MONITOR";
       if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
       if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
       if (p.logoSrc !== undefined) logoOverlaySrc = p.logoSrc;
@@ -1108,10 +1013,6 @@
         };
       }
 
-      const badge = document.getElementById("onAirBadge");
-      badge.textContent = isOnAir ? `ON AIR • ${currentSource || "PGM"}` : "STANDBY";
-      badge.classList.toggle("on-air", isOnAir);
-
       if (document.activeElement !== document.getElementById("pgmSourceInp")) {
         document.getElementById("pgmSourceInp").value = currentSource;
       }
@@ -1121,26 +1022,6 @@
 
       renderSlots();
       syncProgramMonitor();
-    });
-
-    onValue(keysRef, (snap) => {
-      const k = snap.val();
-      if (!k) return;
-      if (document.activeElement !== document.getElementById("fbUrlInp") && k.fbUrl) {
-        document.getElementById("fbUrlInp").value = k.fbUrl;
-      }
-      if (document.activeElement !== document.getElementById("fbKeyInp") && k.fbKey) {
-        document.getElementById("fbKeyInp").value = k.fbKey;
-      }
-      if (document.activeElement !== document.getElementById("ytUrlInp") && k.ytUrl) {
-        document.getElementById("ytUrlInp").value = k.ytUrl;
-      }
-      if (document.activeElement !== document.getElementById("ytKeyInp") && k.ytKey) {
-        document.getElementById("ytKeyInp").value = k.ytKey;
-      }
-      if (document.activeElement !== document.getElementById("relayEndpointInp") && k.relayEndpoint) {
-        document.getElementById("relayEndpointInp").value = k.relayEndpoint;
-      }
     });
   </script>
 </body>
