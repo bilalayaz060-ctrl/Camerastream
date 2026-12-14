@@ -48,6 +48,7 @@
       height: 100%;
       object-fit: contain;
       background: #000;
+      transform: scale(1);
     }
 
     video#camVideo.fit-cover { object-fit: cover; }
@@ -82,18 +83,8 @@
       overflow: hidden;
     }
 
-    .overlay-box {
-      transform-origin: center center;
-      pointer-events: none;
-    }
-
-    .overlay-box iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      background: transparent;
-      display: block;
-    }
+    .overlay-box { transform-origin: center center; pointer-events: none; }
+    .overlay-box iframe { width: 100%; height: 100%; border: 0; background: transparent; display: block; }
 
     .banner {
       position: absolute;
@@ -245,18 +236,19 @@
         <span id="livePill" class="pill">OFFLINE</span>
       </div>
       <div class="row">
-        <span id="lensPill" class="pill">Lens Ready</span>
-        <span id="fpsPill" class="pill">30 fps</span>
+        <span id="lensPill" class="pill">Back / Front Ready</span>
+        <span id="webrtcPill" class="pill">Stream Idle</span>
       </div>
     </div>
 
     <div class="bottom-bar">
       <div class="row">
-        <select id="quickLensSelect"></select>
-        <select id="quickFpsSelect">
-          <option value="30" selected>30 fps</option>
-          <option value="60">60 fps</option>
-          <option value="24">24 fps</option>
+        <select id="quickSideSelect">
+          <option value="environment" selected>Back Camera (No Zoom)</option>
+          <option value="user">Front Camera</option>
+        </select>
+        <select id="quickLensSelect">
+          <option value="">Auto Lens</option>
         </select>
       </div>
       <div class="row">
@@ -286,38 +278,39 @@
 
       <div id="p-camera" class="s-pane grid-2">
         <div class="field">
-          <label for="camNameInput">Camera Name</label>
-          <input id="camNameInput" type="text" placeholder="e.g. Camera 1" />
+          <label for="camNameInput">This Camera Name</label>
+          <input id="camNameInput" type="text" placeholder="e.g. Mobile Cam" />
         </div>
         <div class="field">
-          <label for="lensSelect">Active Camera Lens</label>
-          <select id="lensSelect"></select>
+          <label for="sideSelect">Camera Side</label>
+          <select id="sideSelect">
+            <option value="environment" selected>Back Camera</option>
+            <option value="user">Front Camera</option>
+          </select>
         </div>
         <div class="field">
-          <label for="resSelect">Resolution</label>
-          <select id="resSelect">
-            <option value="1920x1080">1080p (1920x1080)</option>
-            <option value="1280x720" selected>720p (1280x720)</option>
-            <option value="854x480">480p (854x480)</option>
+          <label for="lensSelect">Specific Lens (Optional)</label>
+          <select id="lensSelect">
+            <option value="">Auto Lens</option>
           </select>
         </div>
         <div class="field">
           <label for="framingSelect">Framing Mode</label>
           <select id="framingSelect">
-            <option value="contain" selected>Full Frame (No Zoom / No Crop)</option>
+            <option value="contain" selected>Full Frame (No Crop / No Zoom)</option>
             <option value="cover">Fill Screen (Crop)</option>
           </select>
         </div>
         <div class="field">
           <label for="zoomRange">Zoom (<span id="zoomLabel">1.0</span>x)</label>
-          <input id="zoomRange" type="range" min="1" max="5" step="0.1" value="1" />
+          <input id="zoomRange" type="range" min="1" max="4" step="0.1" value="1" />
         </div>
         <div class="field">
           <label for="expRange">Exposure (<span id="expLabel">0</span>)</label>
           <input id="expRange" type="range" min="-3" max="3" step="0.5" value="0" />
         </div>
         <div class="row" style="grid-column: 1 / -1;">
-          <button id="refreshLensesBtn">Refresh Lenses</button>
+          <button id="refreshLensesBtn">Detect Lenses</button>
           <button id="applyCamSettingsBtn" class="primary">Apply Camera</button>
         </div>
       </div>
@@ -383,7 +376,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-    import { getDatabase, ref, update, onValue } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+    import { getDatabase, ref, set, update, push, onValue, onChildAdded, remove } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyClNm9bSko-k7JhEE7O5AB-C3Cn7oeUtdY",
@@ -406,11 +399,17 @@
     }
 
     const camNameInput = document.getElementById("camNameInput");
-    camNameInput.value = localStorage.getItem("cs_dev_name") || "Camera 1";
+    camNameInput.value = localStorage.getItem("cs_dev_name") || "Mobile Cam";
 
     let stream = null;
     let audioCtx = null;
     let gainNode = null;
+    let isLiveNow = false;
+    const peers = {}; // viewerId -> RTCPeerConnection
+
+    const rtcConfig = {
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    };
 
     const modal = document.getElementById("settingsModal");
     document.getElementById("openSettingsBtn").addEventListener("click", async () => {
@@ -441,8 +440,8 @@
         const s2 = document.getElementById("quickLensSelect");
         const saved = s1.value || localStorage.getItem("cs_lens") || "";
 
-        s1.innerHTML = "";
-        s2.innerHTML = "";
+        s1.innerHTML = `<option value="">Auto Lens</option>`;
+        s2.innerHTML = `<option value="">Auto Lens</option>`;
         cams.forEach((c, i) => {
           const label = c.label || `Lens ${i + 1}`;
           s1.add(new Option(label, c.deviceId));
@@ -455,31 +454,35 @@
       } catch (e) {}
     }
 
-    document.getElementById("refreshLensesBtn").addEventListener("click", loadLenses);
-
     async function startCamera() {
       if (stream) {
         stream.getTracks().forEach((t) => t.stop());
         stream = null;
       }
 
-      const [w, h] = document.getElementById("resSelect").value.split("x").map(Number);
-      const fps = Number(document.getElementById("quickFpsSelect").value || 30);
-      const lensId = document.getElementById("lensSelect").value || localStorage.getItem("cs_lens");
+      const side = document.getElementById("sideSelect").value || "environment";
+      const lensId = document.getElementById("lensSelect").value || localStorage.getItem("cs_lens") || "";
+      localStorage.setItem("cs_lens", lensId);
 
-      localStorage.setItem("cs_lens", lensId || "");
-      document.getElementById("fpsPill").textContent = `${fps} fps`;
-
-      const video = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: fps } };
-      if (lensId) video.deviceId = { exact: lensId };
-      else video.facingMode = "environment";
+      // Avoid forced high-res cropping on back camera so it doesn't look zoomed
+      const videoConstraint = lensId
+        ? { deviceId: { exact: lensId } }
+        : { facingMode: { ideal: side } };
 
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraint,
+          audio: true
+        });
+
         const el = document.getElementById("camVideo");
         el.srcObject = stream;
+
         const track = stream.getVideoTracks()[0];
-        if (track) document.getElementById("lensPill").textContent = track.label || "Camera";
+        if (track) {
+          document.getElementById("lensPill").textContent = track.label || (side === "user" ? "Front" : "Back");
+          try { await track.applyConstraints({ zoom: 1 }); } catch (_) {}
+        }
 
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!audioCtx) {
@@ -490,6 +493,15 @@
         }
         gainNode.gain.value = Number(document.getElementById("gainRange").value || 1);
         updateFraming();
+
+        // Replace tracks on active WebRTC peer connections if already live
+        Object.values(peers).forEach((pc) => {
+          const senders = pc.getSenders();
+          stream.getTracks().forEach((trk) => {
+            const sender = senders.find((s) => s.track && s.track.kind === trk.kind);
+            if (sender) sender.replaceTrack(trk).catch(() => {});
+          });
+        });
       } catch (err) {
         alert("Camera error: " + err.message);
       }
@@ -506,17 +518,26 @@
 
     document.getElementById("zoomRange").addEventListener("input", updateFraming);
     document.getElementById("framingSelect").addEventListener("change", updateFraming);
-    document.getElementById("applyCamSettingsBtn").addEventListener("click", async () => {
+
+    document.getElementById("quickSideSelect").addEventListener("change", async (e) => {
+      document.getElementById("sideSelect").value = e.target.value;
+      document.getElementById("lensSelect").value = "";
+      localStorage.setItem("cs_lens", "");
+      document.getElementById("zoomRange").value = "1";
       await startCamera();
-      modal.classList.add("hidden");
     });
 
     document.getElementById("quickLensSelect").addEventListener("change", async (e) => {
       document.getElementById("lensSelect").value = e.target.value;
+      document.getElementById("zoomRange").value = "1";
       await startCamera();
     });
 
-    document.getElementById("quickFpsSelect").addEventListener("change", startCamera);
+    document.getElementById("refreshLensesBtn").addEventListener("click", loadLenses);
+    document.getElementById("applyCamSettingsBtn").addEventListener("click", async () => {
+      await startCamera();
+      modal.classList.add("hidden");
+    });
 
     document.getElementById("expRange").addEventListener("input", async (e) => {
       const val = Number(e.target.value);
@@ -600,17 +621,69 @@
       document.getElementById("touchLockOverlay").classList.add("hidden");
     });
 
-    async function setLive(live) {
-      const name = camNameInput.value.trim() || "Camera";
-      localStorage.setItem("cs_dev_name", name);
-      if (live && !stream) await startCamera();
+    // WebRTC Sender: listen for admin viewer offers and send camera stream
+    const viewersRef = ref(db, `camerastream/rtc/${devId}/viewers`);
+    onChildAdded(viewersRef, async (snap) => {
+      if (!isLiveNow || !stream) return;
+      const viewerId = snap.key;
+      const viewerData = snap.val();
+      if (!viewerData || !viewerData.offer) return;
 
-      await update(ref(db, `camerastream/cameras/${devId}`), {
-        id: devId,
-        name,
-        isLive: live,
-        updatedAt: Date.now()
+      const pc = new RTCPeerConnection(rtcConfig);
+      peers[viewerId] = pc;
+
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          push(ref(db, `camerastream/rtc/${devId}/viewers/${viewerId}/senderCandidates`), ev.candidate.toJSON());
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        document.getElementById("webrtcPill").textContent = `WebRTC: ${pc.connectionState}`;
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription(viewerData.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      await update(ref(db, `camerastream/rtc/${devId}/viewers/${viewerId}`), {
+        answer: { type: answer.type, sdp: answer.sdp }
       });
+
+      onChildAdded(ref(db, `camerastream/rtc/${devId}/viewers/${viewerId}/viewerCandidates`), async (candSnap) => {
+        const c = candSnap.val();
+        if (c && pc.remoteDescription) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        }
+      });
+    });
+
+    async function setLive(live) {
+      isLiveNow = live;
+      const name = camNameInput.value.trim() || "Mobile Cam";
+      localStorage.setItem("cs_dev_name", name);
+
+      if (live) {
+        if (!stream) await startCamera();
+        await update(ref(db, `camerastream/cameras/${devId}`), {
+          id: devId,
+          name,
+          isLive: true,
+          updatedAt: Date.now()
+        });
+        document.getElementById("webrtcPill").textContent = "WebRTC Ready";
+      } else {
+        await update(ref(db, `camerastream/cameras/${devId}`), {
+          isLive: false,
+          updatedAt: Date.now()
+        });
+        await remove(ref(db, `camerastream/rtc/${devId}`));
+        Object.values(peers).forEach((pc) => pc.close());
+        Object.keys(peers).forEach((k) => delete peers[k]);
+        document.getElementById("webrtcPill").textContent = "Stream Idle";
+      }
 
       const pill = document.getElementById("livePill");
       pill.textContent = live ? "LIVE" : "OFFLINE";

@@ -39,6 +39,11 @@
       padding: 12px; display: flex; flex-direction: column; gap: 10px;
     }
 
+    .cam-video {
+      width: 100%; aspect-ratio: 16 / 9; background: #000;
+      border-radius: 8px; object-fit: contain; border: 1px solid var(--border);
+    }
+
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
@@ -78,7 +83,6 @@
       </div>
     </header>
 
-    <!-- Login -->
     <div id="loginBox" class="card" style="max-width: 400px; margin: 24px auto; width: 100%;">
       <h3>Admin Sign In</h3>
       <p class="muted">Sign in with your Firebase Email and Password.</p>
@@ -94,20 +98,13 @@
       <p id="errTxt" class="muted" style="color: var(--danger);"></p>
     </div>
 
-    <!-- Main Panel -->
     <div id="panelBox" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
       <div class="grid-2">
         <div class="card">
           <h3>Program Switcher</h3>
-          <div class="row">
-            <button class="src-btn" data-src="Camera 1">Camera 1</button>
-            <button class="src-btn" data-src="Camera 2">Camera 2</button>
-            <button class="src-btn" data-src="Camera 3">Camera 3</button>
-            <button class="src-btn" data-src="Replay">Replay</button>
-          </div>
           <div class="field">
             <label for="srcInp">Active Program Source</label>
-            <input id="srcInp" type="text" placeholder="Camera 1 or Replay" />
+            <input id="srcInp" type="text" placeholder="Camera name or Replay" />
           </div>
           <div class="field">
             <label for="bannerInp">Live Banner Text</label>
@@ -135,8 +132,8 @@
       </div>
 
       <div class="card">
-        <h3>Live Cameras & Per-Camera Web Overlays</h3>
-        <p class="muted">Phones that tap Start Live appear here automatically.</p>
+        <h3>Live Camera Feeds & Web Overlays</h3>
+        <p class="muted">When a phone taps Start Live, its live video feed appears here via WebRTC.</p>
         <div id="camsGrid" class="grid-2"></div>
       </div>
     </div>
@@ -144,7 +141,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-    import { getDatabase, ref, set, update, onValue } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+    import { getDatabase, ref, set, update, push, onValue, onChildAdded } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 
     const firebaseConfig = {
@@ -166,8 +163,12 @@
     const camsRef = ref(db, "camerastream/cameras");
     const keysRef = ref(db, "camerastream/keys");
 
+    const viewerId = "adm_" + Math.random().toString(36).slice(2, 7);
+    const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+    const peerConns = {}; // camId -> { pc, stream }
+
     let camsObj = {};
-    let activeSrc = "Camera 1";
+    let activeSrc = "";
     let isLive = false;
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
@@ -189,14 +190,7 @@
       document.getElementById("loginBox").classList.toggle("hidden", Boolean(user));
       document.getElementById("panelBox").classList.toggle("hidden", !user);
       document.getElementById("logoutBtn").classList.toggle("hidden", !user);
-    });
-
-    document.querySelectorAll(".src-btn").forEach((b) => {
-      b.addEventListener("click", () => {
-        activeSrc = b.dataset.src;
-        document.getElementById("srcInp").value = activeSrc;
-        document.querySelectorAll(".src-btn").forEach((x) => x.classList.toggle("active", x.dataset.src === activeSrc));
-      });
+      if (user) renderCams();
     });
 
     async function writeProg(overrideLive = null) {
@@ -220,12 +214,59 @@
       alert("Keys saved.");
     });
 
+    async function connectWebRtcToCamera(camId, videoEl) {
+      if (peerConns[camId]) {
+        if (peerConns[camId].stream) videoEl.srcObject = peerConns[camId].stream;
+        return;
+      }
+
+      const pc = new RTCPeerConnection(rtcConfig);
+      const remoteStream = new MediaStream();
+      videoEl.srcObject = remoteStream;
+      peerConns[camId] = { pc, stream: remoteStream };
+
+      pc.ontrack = (ev) => {
+        ev.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t));
+        videoEl.srcObject = remoteStream;
+      };
+
+      const vPath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          push(ref(db, `${vPath}/viewerCandidates`), ev.candidate.toJSON());
+        }
+      };
+
+      const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+      await pc.setLocalDescription(offer);
+
+      await set(ref(db, vPath), {
+        offer: { type: offer.type, sdp: offer.sdp },
+        createdAt: Date.now()
+      });
+
+      onValue(ref(db, `${vPath}/answer`), async (snap) => {
+        const ans = snap.val();
+        if (ans && !pc.currentRemoteDescription) {
+          await pc.setRemoteDescription(new RTCSessionDescription(ans));
+        }
+      });
+
+      onChildAdded(ref(db, `${vPath}/senderCandidates`), async (candSnap) => {
+        const c = candSnap.val();
+        if (c && pc.remoteDescription) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        }
+      });
+    }
+
     function renderCams() {
       const grid = document.getElementById("camsGrid");
       const list = Object.values(camsObj || {});
       grid.innerHTML = "";
+
       if (!list.length) {
-        grid.innerHTML = `<p class="muted">No cameras connected yet.</p>`;
+        grid.innerHTML = `<p class="muted">No cameras live yet.</p>`;
         return;
       }
 
@@ -237,6 +278,7 @@
             <strong>${esc(c.name || c.id)}</strong>
             <span class="${c.isLive ? "live-txt" : "muted"}">${c.isLive ? "● LIVE" : "○ OFF"}</span>
           </div>
+          <video class="cam-video" autoplay playsinline muted controls></video>
           <div class="field">
             <label>Web Overlay URL</label>
             <input type="url" class="o-url" value="${esc(c.webOverlayUrl || "")}" placeholder="https://..." />
@@ -256,6 +298,11 @@
             <button class="o-prog">Set as Program</button>
           </div>
         `;
+
+        const vid = div.querySelector(".cam-video");
+        if (c.isLive && auth.currentUser) {
+          connectWebRtcToCamera(c.id, vid);
+        }
 
         div.querySelector(".o-save").addEventListener("click", async () => {
           await update(ref(db, `camerastream/cameras/${c.id}`), {
@@ -290,11 +337,11 @@
     onValue(progRef, (snap) => {
       const p = snap.val();
       if (!p) return;
-      activeSrc = p.source || "Camera 1";
+      activeSrc = p.source || "";
       isLive = Boolean(p.isLive);
 
       const pill = document.getElementById("statusPill");
-      pill.textContent = isLive ? `LIVE • ${activeSrc}` : "STANDBY";
+      pill.textContent = isLive ? `LIVE • ${activeSrc || "CAM"}` : "STANDBY";
       pill.classList.toggle("live", isLive);
 
       if (document.activeElement !== document.getElementById("srcInp")) {
