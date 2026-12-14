@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CameraStream Admin Panel</title>
+  <style>
+    :root {
+      --bg: #0b0e13;
+      --panel: #141922;
+      --panel-2: #1c2330;
+      --text: #f3f6fa;
+      --muted: #9aa4b2;
+      --border: #2c3545;
+      --accent: #2f81f7;
+      --success: #2ea043;
+      --danger: #f85149;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+
+    .cam-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+    .live-txt { color: #7ee787; font-size: 0.78rem; font-weight: 700; }
+
+    .pill {
+      padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: rgba(248, 81, 73, 0.16); color: #ff7b72; border: 1px solid rgba(248, 81, 73, 0.35);
+    }
+    .pill.live { background: rgba(46, 160, 67, 0.2); color: #7ee787; border-color: var(--success); }
+
+    button, input, select {
+      border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); padding: 9px 12px; font-size: 0.9rem;
+    }
+
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.success { background: var(--success); border-color: var(--success); color: #fff; }
+    button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="row">
+        <strong>CameraStream Control Panel</strong>
+        <span id="statusPill" class="pill">STANDBY</span>
+      </div>
+      <div class="row">
+        <a href="./" style="color: var(--accent); text-decoration: none; font-size: 0.88rem;">Camera App Link</a>
+        <button id="logoutBtn" class="hidden">Logout</button>
+      </div>
+    </header>
+
+    <!-- Login -->
+    <div id="loginBox" class="card" style="max-width: 400px; margin: 24px auto; width: 100%;">
+      <h3>Admin Sign In</h3>
+      <p class="muted">Sign in with your Firebase Email and Password.</p>
+      <div class="field">
+        <label for="emailInp">Email</label>
+        <input id="emailInp" type="email" placeholder="admin@example.com" />
+      </div>
+      <div class="field">
+        <label for="passInp">Password</label>
+        <input id="passInp" type="password" placeholder="Password" />
+      </div>
+      <button id="loginBtn" class="primary">Sign In</button>
+      <p id="errTxt" class="muted" style="color: var(--danger);"></p>
+    </div>
+
+    <!-- Main Panel -->
+    <div id="panelBox" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Program Switcher</h3>
+          <div class="row">
+            <button class="src-btn" data-src="Camera 1">Camera 1</button>
+            <button class="src-btn" data-src="Camera 2">Camera 2</button>
+            <button class="src-btn" data-src="Camera 3">Camera 3</button>
+            <button class="src-btn" data-src="Replay">Replay</button>
+          </div>
+          <div class="field">
+            <label for="srcInp">Active Program Source</label>
+            <input id="srcInp" type="text" placeholder="Camera 1 or Replay" />
+          </div>
+          <div class="field">
+            <label for="bannerInp">Live Banner Text</label>
+            <input id="bannerInp" type="text" placeholder="LIVE" />
+          </div>
+          <div class="row">
+            <button id="goLiveBtn" class="success">Go LIVE</button>
+            <button id="stopLiveBtn" class="danger">Stop LIVE</button>
+            <button id="saveProgBtn" class="primary">Save Program</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Stream Keys</h3>
+          <div class="field">
+            <label for="ytInp">YouTube Stream Key</label>
+            <input id="ytInp" type="password" />
+          </div>
+          <div class="field">
+            <label for="fbInp">Facebook Stream Key</label>
+            <input id="fbInp" type="password" />
+          </div>
+          <button id="saveKeysBtn" class="primary">Save Keys</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Live Cameras & Per-Camera Web Overlays</h3>
+        <p class="muted">Phones that tap Start Live appear here automatically.</p>
+        <div id="camsGrid" class="grid-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+    import { getDatabase, ref, set, update, onValue } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyClNm9bSko-k7JhEE7O5AB-C3Cn7oeUtdY",
+      authDomain: "camerastream-ee6cc.firebaseapp.com",
+      databaseURL: "https://camerastream-ee6cc-default-rtdb.firebaseio.com",
+      projectId: "camerastream-ee6cc",
+      storageBucket: "camerastream-ee6cc.firebasestorage.app",
+      messagingSenderId: "925501543965",
+      appId: "1:925501543965:web:b01da1370d1ff997e2d8f4",
+      measurementId: "G-6TPVP46F0Y"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    const progRef = ref(db, "camerastream/program");
+    const camsRef = ref(db, "camerastream/cameras");
+    const keysRef = ref(db, "camerastream/keys");
+
+    let camsObj = {};
+    let activeSrc = "Camera 1";
+    let isLive = false;
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      document.getElementById("errTxt").textContent = "";
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("emailInp").value.trim(),
+          document.getElementById("passInp").value
+        );
+      } catch (e) {
+        document.getElementById("errTxt").textContent = e.message;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, (user) => {
+      document.getElementById("loginBox").classList.toggle("hidden", Boolean(user));
+      document.getElementById("panelBox").classList.toggle("hidden", !user);
+      document.getElementById("logoutBtn").classList.toggle("hidden", !user);
+    });
+
+    document.querySelectorAll(".src-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        activeSrc = b.dataset.src;
+        document.getElementById("srcInp").value = activeSrc;
+        document.querySelectorAll(".src-btn").forEach((x) => x.classList.toggle("active", x.dataset.src === activeSrc));
+      });
+    });
+
+    async function writeProg(overrideLive = null) {
+      await set(progRef, {
+        source: document.getElementById("srcInp").value.trim() || activeSrc,
+        banner: document.getElementById("bannerInp").value.trim() || "LIVE",
+        isLive: overrideLive !== null ? overrideLive : isLive,
+        updatedAt: Date.now()
+      });
+    }
+
+    document.getElementById("saveProgBtn").addEventListener("click", () => writeProg());
+    document.getElementById("goLiveBtn").addEventListener("click", () => writeProg(true));
+    document.getElementById("stopLiveBtn").addEventListener("click", () => writeProg(false));
+
+    document.getElementById("saveKeysBtn").addEventListener("click", async () => {
+      await set(keysRef, {
+        ytKey: document.getElementById("ytInp").value.trim(),
+        fbKey: document.getElementById("fbInp").value.trim()
+      });
+      alert("Keys saved.");
+    });
+
+    function renderCams() {
+      const grid = document.getElementById("camsGrid");
+      const list = Object.values(camsObj || {});
+      grid.innerHTML = "";
+      if (!list.length) {
+        grid.innerHTML = `<p class="muted">No cameras connected yet.</p>`;
+        return;
+      }
+
+      list.forEach((c) => {
+        const div = document.createElement("div");
+        div.className = "cam-box";
+        div.innerHTML = `
+          <div class="row" style="justify-content: space-between;">
+            <strong>${esc(c.name || c.id)}</strong>
+            <span class="${c.isLive ? "live-txt" : "muted"}">${c.isLive ? "● LIVE" : "○ OFF"}</span>
+          </div>
+          <div class="field">
+            <label>Web Overlay URL</label>
+            <input type="url" class="o-url" value="${esc(c.webOverlayUrl || "")}" placeholder="https://..." />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Width (px)</label>
+              <input type="number" class="o-w" value="${Number(c.overlayWidth || 1280)}" />
+            </div>
+            <div class="field">
+              <label>Scale (%)</label>
+              <input type="number" class="o-s" value="${Number(c.overlayScale || 100)}" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="primary o-save">Save Overlay</button>
+            <button class="o-prog">Set as Program</button>
+          </div>
+        `;
+
+        div.querySelector(".o-save").addEventListener("click", async () => {
+          await update(ref(db, `camerastream/cameras/${c.id}`), {
+            webOverlayUrl: div.querySelector(".o-url").value.trim(),
+            overlayWidth: Number(div.querySelector(".o-w").value || 1280),
+            overlayScale: Number(div.querySelector(".o-s").value || 100)
+          });
+          alert("Overlay saved.");
+        });
+
+        div.querySelector(".o-prog").addEventListener("click", async () => {
+          activeSrc = c.name || c.id;
+          document.getElementById("srcInp").value = activeSrc;
+          await update(progRef, { source: activeSrc, updatedAt: Date.now() });
+        });
+
+        grid.appendChild(div);
+      });
+    }
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    onValue(camsRef, (snap) => {
+      camsObj = snap.val() || {};
+      renderCams();
+    });
+
+    onValue(progRef, (snap) => {
+      const p = snap.val();
+      if (!p) return;
+      activeSrc = p.source || "Camera 1";
+      isLive = Boolean(p.isLive);
+
+      const pill = document.getElementById("statusPill");
+      pill.textContent = isLive ? `LIVE • ${activeSrc}` : "STANDBY";
+      pill.classList.toggle("live", isLive);
+
+      if (document.activeElement !== document.getElementById("srcInp")) {
+        document.getElementById("srcInp").value = activeSrc;
+      }
+      if (document.activeElement !== document.getElementById("bannerInp")) {
+        document.getElementById("bannerInp").value = p.banner || "";
+      }
+    });
+
+    onValue(keysRef, (snap) => {
+      const k = snap.val();
+      if (!k) return;
+      if (document.activeElement !== document.getElementById("ytInp") && k.ytKey) {
+        document.getElementById("ytInp").value = k.ytKey;
+      }
+      if (document.activeElement !== document.getElementById("fbInp") && k.fbKey) {
+        document.getElementById("fbInp").value = k.fbKey;
+      }
+    });
+  </script>
+</body>
+</html>
