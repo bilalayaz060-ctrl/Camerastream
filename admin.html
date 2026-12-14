@@ -285,7 +285,6 @@
       display: block;
     }
 
-    /* Delete Choice Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -333,6 +332,8 @@
     button.go { background: var(--ok); border-color: var(--ok); color: #fff; }
     button.cut { background: var(--live); border-color: var(--live); color: #fff; }
     button.warn { background: var(--warn); border-color: var(--warn); color: #111; }
+    button.mic-on { background: var(--accent); border-color: #58a6ff; color: #fff; }
+    button.mic-off { background: #3b4352; border-color: #6e7681; color: #d0d7de; }
     button.sm { padding: 6px 9px; font-size: 0.76rem; }
 
     .hidden { display: none !important; }
@@ -378,7 +379,7 @@
         <div id="pgmMonitor" class="pgm-monitor">
           <video id="pgmVideo" autoplay playsinline muted controls></video>
 
-          <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left: 0%; top: 76%; width: 100%; height: 24%;">
+          <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left: 0%; top: 66%; width: 100%; height: 34%;">
             <span class="ov-chip">Web Overlay</span>
             <iframe id="webOvFrame"></iframe>
             <div class="r-handle e" data-target="web" data-dir="e"></div>
@@ -415,9 +416,9 @@
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span id="ovModeHint" class="muted">Drag or resize overlays freely all the way to the bottom edge.</span>
+          <span id="ovModeHint" class="muted">Drag or resize overlays freely to the bottom, then click Save &amp; Sync.</span>
           <div class="row">
-            <button id="snapBottomFullBtn" class="sm">Bottom Full-Width</button>
+            <button id="snapBottomFullBtn" class="sm">Lower Full-Width</button>
             <button id="editLayersBtn" class="sm hidden">Edit Overlays</button>
             <button id="resetLayersBtn" class="sm">Reset</button>
             <button id="saveLayersBtn" class="primary sm">Save &amp; Sync</button>
@@ -460,7 +461,7 @@
       <section class="panel">
         <div class="panel-head">
           <span class="panel-title">Active Live Cameras</span>
-          <span class="muted">Auto-appears when started</span>
+          <span id="activeMicLabel" class="muted">Mic: Auto</span>
         </div>
         <div id="multiCamGrid" class="multicam-grid"></div>
       </section>
@@ -493,7 +494,6 @@
     </div>
   </main>
 
-  <!-- Delete Camera Choice Modal -->
   <div id="deleteModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 id="deleteModalTitle">Delete Camera</h3>
@@ -537,6 +537,7 @@
     let camsData = {};
     let currentSource = "";
     let activeCamId = "";
+    let activeMicCamId = "";
     let currentBanner = "MONITOR";
     let webOverlayUrl = "";
     let logoOverlaySrc = "";
@@ -546,7 +547,7 @@
     let pendingDeleteCam = null;
 
     let rects = {
-      web: { left: 0, top: 76, width: 100, height: 24 },
+      web: { left: 0, top: 66, width: 100, height: 34 },
       logo: { left: 78, top: 6, width: 18, height: 18 }
     };
 
@@ -626,7 +627,7 @@
       editLayersBtn.classList.toggle("hidden", editing);
       saveLayersBtn.classList.toggle("hidden", !editing);
       ovModeHint.textContent = editing
-        ? "Editing: drag or resize all the way to any edge, then click Save & Sync."
+        ? "Editing: drag or resize freely to the bottom, then click Save & Sync."
         : "Locked: overlay borders hidden. Click Edit Overlays to adjust.";
     }
 
@@ -738,7 +739,7 @@
     window.addEventListener("touchend", () => { dragState = null; });
 
     document.getElementById("snapBottomFullBtn").addEventListener("click", () => {
-      rects.web = { left: 0, top: 76, width: 100, height: 24 };
+      rects.web = { left: 0, top: 66, width: 100, height: 34 };
       setLayersEditMode(true);
       renderLayers();
     });
@@ -779,7 +780,7 @@
 
     document.getElementById("resetLayersBtn").addEventListener("click", () => {
       rects = {
-        web: { left: 0, top: 76, width: 100, height: 24 },
+        web: { left: 0, top: 66, width: 100, height: 34 },
         logo: { left: 78, top: 6, width: 18, height: 18 }
       };
       setLayersEditMode(true);
@@ -805,6 +806,7 @@
 
       await set(progRef, {
         activeCamId: cid,
+        activeMicCamId: activeMicCamId || cid,
         source: src,
         banner: ban,
         overlayUrl: webOverlayUrl,
@@ -817,6 +819,22 @@
     }
 
     document.getElementById("syncPgmBtn").addEventListener("click", () => pushProgram());
+
+    async function selectCameraMic(targetCamId) {
+      const liveCams = getActiveLiveCameras();
+      const currentlyOn = activeMicCamId === targetCamId && Boolean(camsData[targetCamId]?.micEnabled);
+      const nextMicId = currentlyOn ? "" : targetCamId;
+
+      const updates = {};
+      liveCams.forEach((c) => {
+        updates[`camerastream/cameras/${c.id}/micEnabled`] = (c.id === nextMicId);
+        updates[`camerastream/cameras/${c.id}/updatedAt`] = Date.now();
+      });
+      updates["camerastream/program/activeMicCamId"] = nextMicId;
+      updates["camerastream/program/updatedAt"] = Date.now();
+
+      await update(ref(db), updates);
+    }
 
     const replayVideo = document.getElementById("replayVideo");
     document.getElementById("replayFileInp").addEventListener("change", (e) => {
@@ -897,7 +915,7 @@
     function openDeleteModal(camId, camTitle) {
       pendingDeleteCam = { camId, camTitle };
       deleteModalTitle.textContent = `Delete "${camTitle}"?`;
-      deleteModalDesc.textContent = "Choose whether to save the camera video first or delete without saving video.";
+      deleteModalDesc.textContent = "Do you want to save the video before deleting this camera, or delete without saving video?";
       deleteModal.classList.remove("hidden");
     }
 
@@ -908,7 +926,7 @@
 
     document.getElementById("cancelDeleteBtn").addEventListener("click", closeDeleteModal);
 
-    async function removeCameraFromStudio(camId, camTitle) {
+    async function removeCameraFromStudio(camId) {
       if (recorders[camId] && recorders[camId].recorder.state === "recording") {
         try { recorders[camId].recorder.stop(); } catch (_) {}
       }
@@ -929,6 +947,11 @@
         await update(progRef, { activeCamId: "", source: "", updatedAt: Date.now() }).catch(() => {});
       }
 
+      if (activeMicCamId === camId) {
+        activeMicCamId = "";
+        await update(progRef, { activeMicCamId: "", updatedAt: Date.now() }).catch(() => {});
+      }
+
       delete camsData[camId];
       renderLiveCameras();
       syncProgramMonitor();
@@ -936,9 +959,9 @@
 
     document.getElementById("deleteNoSaveBtn").addEventListener("click", async () => {
       if (!pendingDeleteCam) return;
-      const { camId, camTitle } = pendingDeleteCam;
+      const { camId } = pendingDeleteCam;
       closeDeleteModal();
-      await removeCameraFromStudio(camId, camTitle);
+      await removeCameraFromStudio(camId);
     });
 
     document.getElementById("deleteWithSaveBtn").addEventListener("click", async () => {
@@ -973,7 +996,7 @@
         } catch (_) {}
       }
 
-      await removeCameraFromStudio(camId, camTitle);
+      await removeCameraFromStudio(camId);
     });
 
     async function attachCameraStream(camId, videoEl, statusEl) {
@@ -1060,9 +1083,13 @@
       const modeTag = document.getElementById("pgmModeTag");
       const stateTag = document.getElementById("pgmStateTag");
       const bannerEl = document.getElementById("pgmBanner");
+      const micLbl = document.getElementById("activeMicLabel");
 
       const liveCams = getActiveLiveCameras();
       const matchedCam = findSelectedLiveCam(liveCams);
+      const micCam = liveCams.find((c) => c.id === activeMicCamId && c.micEnabled !== false);
+      micLbl.textContent = micCam ? `Mic: ${micCam.name || micCam.id}` : "Mic: Off";
+
       const displaySource = currentSource.toLowerCase() === "replay"
         ? "Replay"
         : (matchedCam ? (matchedCam.name || matchedCam.id) : (currentSource || "None"));
@@ -1086,6 +1113,7 @@
       pgmVideo.removeAttribute("src");
       if (matchedCam && peerMap[matchedCam.id]?.stream) {
         pgmVideo.srcObject = peerMap[matchedCam.id].stream;
+        pgmVideo.muted = !(micCam && micCam.id === matchedCam.id);
         pgmVideo.play().catch(() => {});
       } else {
         pgmVideo.srcObject = null;
@@ -1114,12 +1142,14 @@
         }
 
         const isRec = Boolean(recorders[cam.id] && recorders[cam.id].recorder.state === "recording");
+        const isMicOn = cam.micEnabled !== false && (!activeMicCamId || activeMicCamId === cam.id);
 
         card.innerHTML = `
           <div class="row" style="justify-content: space-between;">
             <strong>${esc(camTitle)}</strong>
             <div class="row" style="gap: 6px;">
               <span class="live-dot cam-rtc">LIVE</span>
+              <button class="sm s-mic ${isMicOn ? "mic-on" : "mic-off"}">${isMicOn ? "Mic On" : "Mic Off"}</button>
               <button class="cut sm s-del">Delete</button>
             </div>
           </div>
@@ -1145,6 +1175,8 @@
         if (auth.currentUser) {
           attachCameraStream(cam.id, vid, rtcEl);
         }
+
+        card.querySelector(".s-mic").addEventListener("click", () => selectCameraMic(cam.id));
 
         card.querySelector(".s-apply").addEventListener("click", async () => {
           const url = card.querySelector(".s-url").value.trim();
@@ -1189,6 +1221,10 @@
         activeCamId = liveCams[0].id;
         currentSource = liveCams[0].name || liveCams[0].id;
       }
+      const enabledMicCam = liveCams.find((c) => c.micEnabled === true);
+      if (enabledMicCam) {
+        activeMicCamId = enabledMicCam.id;
+      }
       renderLiveCameras();
       syncProgramMonitor();
     }, () => {
@@ -1199,6 +1235,7 @@
       const p = snap.val();
       if (!p) return;
       if (p.activeCamId !== undefined) activeCamId = p.activeCamId || "";
+      if (p.activeMicCamId !== undefined) activeMicCamId = p.activeMicCamId || "";
       if (p.source !== undefined) currentSource = p.source || "";
       currentBanner = p.banner || "MONITOR";
       if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
@@ -1207,9 +1244,9 @@
       if (p.overlayBox) {
         rects.web = {
           left: Number(p.overlayBox.left ?? 0),
-          top: Number(p.overlayBox.top ?? 76),
+          top: Number(p.overlayBox.top ?? 66),
           width: Number(p.overlayBox.width ?? 100),
-          height: Number(p.overlayBox.height ?? 24)
+          height: Number(p.overlayBox.height ?? 34)
         };
       }
       if (p.logoBox) {

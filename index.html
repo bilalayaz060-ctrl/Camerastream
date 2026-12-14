@@ -33,7 +33,6 @@
       height: 100dvh;
       object-fit: cover;
       display: block;
-      transform: rotate(0deg) scale(1);
       transform-origin: center center;
       transition: transform 0.1s ease;
     }
@@ -59,54 +58,55 @@
     }
     .mobile-ov img { object-fit: contain; }
 
+    /* Top Bar: Left Hamburger (☰) + Right Only Mic, GO LIVE, STOP */
     .top-bar {
       position: fixed;
-      top: 8px;
-      left: 8px;
-      right: 8px;
-      z-index: 20;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 25;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .top-left, .top-right {
+      display: flex;
+      align-items: center;
       gap: 6px;
-      background: rgba(17, 22, 31, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      padding: 6px 8px;
-      border-radius: 10px;
+      pointer-events: auto;
+    }
+
+    .menu-btn {
+      width: 38px;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(17, 22, 31, 0.88);
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       backdrop-filter: blur(6px);
     }
 
-    .setup-group, .action-corner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-    }
-
-    select, input {
-      border-radius: 7px;
-      border: 1px solid #2e3b52;
-      background: #1a2232;
-      color: #fff;
-      padding: 6px 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-
     .cam-btn {
-      border-radius: 7px;
+      border-radius: 8px;
       border: 1px solid #2e3b52;
       background: #1f293b;
-      padding: 7px 10px;
-      font-size: 0.76rem;
+      padding: 8px 11px;
+      font-size: 0.78rem;
       font-weight: 800;
       text-transform: uppercase;
       cursor: pointer;
       color: #fff;
     }
 
-    .cam-btn.nozoom.active,
     .cam-btn.mic.on {
       background: #2f81f7;
       border-color: #58a6ff;
@@ -137,8 +137,9 @@
       font-weight: 700;
       padding: 4px 8px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.6);
+      background: rgba(17, 22, 31, 0.85);
       color: #c9d1d9;
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
 
     .status-chip.live {
@@ -146,11 +147,62 @@
       color: #fff;
     }
 
+    /* Slide-out Drawer under Top-Left */
+    .drawer {
+      position: fixed;
+      top: 54px;
+      left: 10px;
+      z-index: 30;
+      width: 255px;
+      max-width: calc(100vw - 20px);
+      background: rgba(17, 22, 31, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .drawer-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .drawer-field label {
+      font-size: 0.7rem;
+      color: #9ba3b0;
+      font-weight: 700;
+    }
+
+    select, input {
+      width: 100%;
+      border-radius: 7px;
+      border: 1px solid #2e3b52;
+      background: #1a2232;
+      color: #fff;
+      padding: 7px 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .drawer-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .drawer-row .cam-btn {
+      flex: 1;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="stage">
+  <div id="stage" class="stage">
     <video id="camVideo" autoplay playsinline muted></video>
 
     <div id="mWebOv" class="mobile-ov web hidden">
@@ -162,43 +214,64 @@
     </div>
 
     <div class="top-bar">
-      <div class="setup-group">
-        <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" style="width: 96px;" />
+      <div class="top-left">
+        <button id="menuToggleBtn" class="menu-btn" aria-label="Menu">☰</button>
+        <span id="statusChip" class="status-chip">STANDBY</span>
+      </div>
 
-        <select id="lensSelect" aria-label="Front or Back Camera">
+      <div class="top-right">
+        <button id="micToggleBtn" class="cam-btn mic on">Mic On</button>
+        <button id="goLiveBtn" class="cam-btn go">GO LIVE</button>
+        <button id="stopBtn" class="cam-btn stop" disabled>STOP</button>
+      </div>
+    </div>
+
+    <aside id="sideDrawer" class="drawer hidden">
+      <div class="drawer-field">
+        <label for="camNameCustom">Camera Name</label>
+        <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" />
+      </div>
+
+      <div class="drawer-field">
+        <label for="lensSelect">Front / Back</label>
+        <select id="lensSelect">
           <option value="environment">Back Cam</option>
           <option value="user">Front Cam</option>
         </select>
+      </div>
 
-        <select id="deviceSelect" aria-label="Specific Camera Lens">
+      <div class="drawer-field">
+        <label for="deviceSelect">Camera Lens</label>
+        <select id="deviceSelect">
           <option value="">Auto Lens</option>
         </select>
+      </div>
 
-        <select id="resSelect" aria-label="Resolution">
+      <div class="drawer-field">
+        <label for="resSelect">Resolution</label>
+        <select id="resSelect">
           <option value="auto">Auto Res</option>
           <option value="1080p">1080p</option>
           <option value="720p">720p</option>
         </select>
+      </div>
 
-        <select id="scaleSelect" aria-label="Zoom Scale">
+      <div class="drawer-field">
+        <label for="scaleSelect">Zoom / Scale</label>
+        <select id="scaleSelect">
           <option value="0.65">0.65x Wide</option>
           <option value="0.8">0.8x Out</option>
           <option value="1" selected>1.0x Normal</option>
           <option value="1.25">1.25x</option>
           <option value="1.5">1.5x</option>
         </select>
-
-        <span id="statusChip" class="status-chip">STANDBY</span>
       </div>
 
-      <div class="action-corner">
+      <div class="drawer-row">
         <button id="rotBtn" class="cam-btn">Rotate 90°</button>
-        <button id="micToggleBtn" class="cam-btn mic on">Mic On</button>
         <button id="noZoomBtn" class="cam-btn nozoom active">No Zoom</button>
-        <button id="goLiveBtn" class="cam-btn go">GO LIVE</button>
-        <button id="stopBtn" class="cam-btn stop" disabled>STOP</button>
       </div>
-    </div>
+    </aside>
   </div>
 
   <script type="module">
@@ -226,8 +299,11 @@
     const progRef = ref(db, "camerastream/program");
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
+    const stageEl = document.getElementById("stage");
     const videoEl = document.getElementById("camVideo");
     const statusChip = document.getElementById("statusChip");
+    const menuToggleBtn = document.getElementById("menuToggleBtn");
+    const sideDrawer = document.getElementById("sideDrawer");
     const goLiveBtn = document.getElementById("goLiveBtn");
     const stopBtn = document.getElementById("stopBtn");
     const noZoomBtn = document.getElementById("noZoomBtn");
@@ -244,6 +320,27 @@
     let rotationAngle = 0;
     let micEnabled = true;
     const senders = {};
+
+    function closeDrawer() {
+      sideDrawer.classList.add("hidden");
+    }
+
+    menuToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      sideDrawer.classList.toggle("hidden");
+    });
+
+    sideDrawer.addEventListener("click", (e) => {
+      e.stopPropagation();
+    });
+
+    // Auto-close drawer when tapping anywhere outside (e.g., on camera)
+    document.addEventListener("click", () => {
+      closeDrawer();
+    });
+    stageEl.addEventListener("touchstart", () => {
+      closeDrawer();
+    }, { passive: true });
 
     function getSelectedCamName() {
       const val = camNameCustom.value.trim();
@@ -366,11 +463,11 @@
       const mLogoOv = document.getElementById("mLogoOv");
       const mLogoImg = document.getElementById("mLogoImg");
 
-      const wBox = prog?.overlayBox || { left: 0, top: 76, width: 100, height: 24 };
+      const wBox = prog?.overlayBox || { left: 0, top: 66, width: 100, height: 34 };
       mWebOv.style.left = `${wBox.left ?? 0}%`;
-      mWebOv.style.top = `${wBox.top ?? 76}%`;
+      mWebOv.style.top = `${wBox.top ?? 66}%`;
       mWebOv.style.width = `${wBox.width ?? 100}%`;
-      mWebOv.style.height = `${wBox.height ?? 24}%`;
+      mWebOv.style.height = `${wBox.height ?? 34}%`;
 
       if (prog?.overlayUrl) {
         if (mWebFrame.src !== prog.overlayUrl) mWebFrame.src = prog.overlayUrl;
