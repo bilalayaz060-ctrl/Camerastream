@@ -2,35 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>PGM Broadcast Output</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#000000" />
-  <!-- Android & iOS Fullscreen Standalone App Meta Tags -->
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100vw;
-      height: 100vh;
       height: 100dvh;
       background: #000;
       color: #fff;
       overflow: hidden;
-      overscroll-behavior: none;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
     .stage {
-      position: fixed;
-      inset: 0;
+      position: relative;
       width: 100vw;
-      height: 100vh;
       height: 100dvh;
       overflow: hidden;
       background: #000;
@@ -58,12 +47,14 @@
     }
 
     .web-layer iframe {
+      position: relative;
       width: 100%;
       height: 100%;
       border: 0;
       display: block;
       background: transparent;
       pointer-events: none;
+      transform-origin: center center;
     }
 
     .logo-layer {
@@ -96,22 +87,6 @@
       cursor: pointer;
     }
 
-    .fs-btn {
-      position: fixed;
-      left: 14px;
-      bottom: 14px;
-      z-index: 20;
-      background: rgba(0, 0, 0, 0.55);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 999px;
-      padding: 7px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      backdrop-filter: blur(4px);
-    }
-
     .hidden { display: none !important; }
   </style>
 </head>
@@ -128,7 +103,6 @@
     </div>
   </div>
 
-  <button id="fsBtn" class="fs-btn">Fullscreen</button>
   <button id="unmuteBtn" class="tap-audio-hint hidden">Tap for Sound</button>
 
   <script type="module">
@@ -168,7 +142,7 @@
     let screenRotation = 0;
     let userUnlockedAudio = false;
 
-    let overlayBox = { left: 14, top: 71, width: 72, height: 18 };
+    let overlayBox = { left: 14, top: 76, width: 72, height: 11 };
     let logoBox = { left: 78, top: 6, width: 18, height: 18 };
 
     const stage = document.getElementById("stage");
@@ -178,64 +152,33 @@
     const logoLayer = document.getElementById("logoLayer");
     const logoImg = document.getElementById("logoImg");
     const unmuteBtn = document.getElementById("unmuteBtn");
-    const fsBtn = document.getElementById("fsBtn");
 
-    // --- IMMERSIVE FULLSCREEN LOGIC ---
-    function isFullscreen() {
-      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-    }
-
-    async function enterFullscreen() {
-      const elem = document.documentElement;
+    async function requestAppFullscreen() {
       try {
-        if (elem.requestFullscreen) {
-          await elem.requestFullscreen({ navigationUI: "hide" });
-        } else if (elem.webkitRequestFullscreen) {
-          elem.webkitRequestFullscreen();
-        }
-        // Try locking screen cleanly if supported
-        if (screen.orientation && screen.orientation.lock) {
-          // Optional: won't throw errors if browser blocks it
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
         }
       } catch (_) {}
-      updateFsButton();
     }
 
-    function updateFsButton() {
-      if (isFullscreen()) {
-        fsBtn.classList.add("hidden");
-      } else {
-        fsBtn.classList.remove("hidden");
-      }
+    document.addEventListener("fullscreenchange", () => {
       applyRotation();
-    }
-
-    fsBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      enterFullscreen();
     });
 
-    document.addEventListener("fullscreenchange", updateFsButton);
-    document.addEventListener("webkitfullscreenchange", updateFsButton);
-
-    // Try auto fullscreen if already running in standalone mode
-    if (window.matchMedia("(display-mode: fullscreen)").matches || window.navigator.standalone) {
-      fsBtn.classList.add("hidden");
-    }
-
-    // Unlock audio & trigger fullscreen on first tap anywhere on screen
     function unlockAudio() {
       userUnlockedAudio = true;
       unmuteBtn.classList.add("hidden");
-      enterFullscreen();
       syncProgram();
     }
 
-    unmuteBtn.addEventListener("click", unlockAudio);
+    unmuteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      unlockAudio();
+      requestAppFullscreen();
+    });
+
     window.addEventListener("pointerdown", () => {
-      if (!isFullscreen()) {
-        enterFullscreen();
-      }
+      requestAppFullscreen();
       if (!userUnlockedAudio) {
         userUnlockedAudio = true;
         unmuteBtn.classList.add("hidden");
@@ -251,9 +194,14 @@
       const h = stage.clientHeight || window.innerHeight || 1;
       const isSideways = (deg === 90 || deg === 270);
 
-      // Fit full screen corners without clipping bottom/edges on 90/270 deg rotation
       const scale = isSideways ? Math.max(w / h, h / w) : 1;
       pgmVideo.style.transform = `translate(-50%, -50%) rotate(${deg}deg) scale(${scale.toFixed(3)})`;
+    }
+
+    function getSlimScale(heightPct) {
+      const baseH = 18;
+      if (heightPct >= baseH) return 1;
+      return Math.max(0.35, Number((heightPct / baseH).toFixed(3)));
     }
 
     function applyLayers() {
@@ -261,6 +209,14 @@
       webLayer.style.top = `${overlayBox.top}%`;
       webLayer.style.width = `${overlayBox.width}%`;
       webLayer.style.height = `${overlayBox.height}%`;
+
+      const slimScale = getSlimScale(overlayBox.height);
+      const invScale = slimScale < 1 ? Number((1 / slimScale).toFixed(3)) : 1;
+      webFrame.style.width = slimScale < 1 ? `${(invScale * 100).toFixed(1)}%` : "100%";
+      webFrame.style.height = slimScale < 1 ? `${(invScale * 100).toFixed(1)}%` : "100%";
+      webFrame.style.left = slimScale < 1 ? `${(((1 - invScale) / 2) * 100).toFixed(1)}%` : "0%";
+      webFrame.style.top = slimScale < 1 ? `${(((1 - invScale) / 2) * 100).toFixed(1)}%` : "0%";
+      webFrame.style.transform = `scale(${slimScale})`;
 
       if (overlayUrl) {
         if (webFrame.src !== overlayUrl) webFrame.src = overlayUrl;
@@ -435,9 +391,9 @@
       if (p.overlayBox) {
         overlayBox = {
           left: Number(p.overlayBox.left ?? 14),
-          top: Number(p.overlayBox.top ?? 71),
+          top: Number(p.overlayBox.top ?? 76),
           width: Number(p.overlayBox.width ?? 72),
-          height: Number(p.overlayBox.height ?? 18)
+          height: Number(p.overlayBox.height ?? 11)
         };
       }
       if (p.logoBox) {

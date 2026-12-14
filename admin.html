@@ -157,7 +157,7 @@
     .ov-box {
       position: absolute;
       min-width: 24px;
-      min-height: 8px;
+      min-height: 6px;
       overflow: hidden;
       touch-action: none;
     }
@@ -422,7 +422,7 @@
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span id="ovModeHint" class="muted">Pull top/corner handle to make overlay slim/thin, keep width same, then Save &amp; Sync.</span>
+          <span id="ovModeHint" class="muted">Drag top handle down to shrink/slim overlay without cutting it.</span>
           <div class="row">
             <button id="slimOverlayBtn" class="sm">Make Slim</button>
             <button id="snapBottomFullBtn" class="sm">Bottom Edge</button>
@@ -634,8 +634,15 @@
       editLayersBtn.classList.toggle("hidden", editing);
       saveLayersBtn.classList.toggle("hidden", !editing);
       ovModeHint.textContent = editing
-        ? "Pull top/corner handle to make overlay slim/thin, keep width same, then Save & Sync."
+        ? "Drag top handle down to shrink/slim overlay without cutting it."
         : "Locked: overlay borders hidden. Click Edit Overlays to adjust.";
+    }
+
+    function getSlimScale(heightPct) {
+      // Base overlay height is 18%; shrinking height below 18% scales the overlay proportionally so content isn't clipped
+      const baseH = 18;
+      if (heightPct >= baseH) return 1;
+      return Math.max(0.35, Number((heightPct / baseH).toFixed(3)));
     }
 
     function renderLayers() {
@@ -643,6 +650,14 @@
       webBox.style.top = `${rects.web.top}%`;
       webBox.style.width = `${rects.web.width}%`;
       webBox.style.height = `${rects.web.height}%`;
+
+      const slimScale = getSlimScale(rects.web.height);
+      const invScale = slimScale < 1 ? Number((1 / slimScale).toFixed(3)) : 1;
+      webFrame.style.width = slimScale < 1 ? `${(invScale * 100).toFixed(1)}%` : "100%";
+      webFrame.style.height = slimScale < 1 ? `${(invScale * 100).toFixed(1)}%` : "100%";
+      webFrame.style.left = slimScale < 1 ? `${(((1 - invScale) / 2) * 100).toFixed(1)}%` : "0%";
+      webFrame.style.top = slimScale < 1 ? `${(((1 - invScale) / 2) * 100).toFixed(1)}%` : "0%";
+      webFrame.style.transform = `scale(${slimScale})`;
 
       if (webOverlayUrl) {
         if (webFrame.src !== webOverlayUrl) webFrame.src = webOverlayUrl;
@@ -763,7 +778,7 @@
     window.addEventListener("touchend", () => { dragState = null; });
 
     document.getElementById("slimOverlayBtn").addEventListener("click", () => {
-      const nextH = Math.max(5, Number((rects.web.height - 3).toFixed(2)));
+      const nextH = Math.max(5, Number((rects.web.height - 2).toFixed(2)));
       const diff = rects.web.height - nextH;
       rects.web.height = nextH;
       rects.web.top = Math.min(95, Number((rects.web.top + diff).toFixed(2)));
