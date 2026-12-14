@@ -3,102 +3,307 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CameraStream Admin Panel</title>
+  <title>CameraStream Broadcast Studio</title>
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#0b0e13" />
+  <meta name="theme-color" content="#090c10" />
   <style>
     :root {
-      --bg: #0b0e13;
-      --panel: #141922;
-      --panel-2: #1c2330;
-      --text: #f3f6fa;
-      --muted: #9aa4b2;
-      --border: #2c3545;
+      --bg: #090c10;
+      --surface: #11161f;
+      --surface-2: #171e2b;
+      --surface-3: #1f293b;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --border: #263042;
       --accent: #2f81f7;
-      --success: #2ea043;
-      --danger: #f85149;
+      --live: #da3633;
+      --live-bg: rgba(218, 54, 51, 0.18);
+      --ok: #2ea043;
+      --warn: #d29922;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    .wrap { max-width: 1160px; margin: 0 auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
-    .topbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+    /* Top Studio Bar */
+    .studio-header {
+      height: 56px;
+      padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-title { font-weight: 800; font-size: 0.98rem; letter-spacing: 0.3px; }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      background: var(--surface-3);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .badge.on-air {
+      background: var(--live-bg);
+      color: #ff7b72;
+      border-color: rgba(255, 123, 114, 0.5);
     }
 
-    .cam-box {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .header-actions a { color: #58a6ff; text-decoration: none; font-size: 0.85rem; font-weight: 600; }
+
+    /* Login View */
+    .auth-shell {
+      min-height: calc(100vh - 56px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
     }
 
-    .preview-stage {
-      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
-      border-radius: 10px; overflow: hidden; border: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: center;
+    .auth-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    .preview-stage video {
-      width: 100%; height: 100%; object-fit: contain; display: block;
+    /* Main Split Studio Grid */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
+      max-width: 1540px;
+      margin: 0 auto;
     }
 
-    .preview-ov-layer {
-      position: absolute; inset: 0; pointer-events: none;
-      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    @media (max-width: 1020px) {
+      .studio-grid { grid-template-columns: 1fr; }
     }
 
-    .preview-ov-box { transform-origin: center center; pointer-events: none; }
-    .preview-ov-box iframe { width: 100%; height: 100%; border: 0; background: transparent; display: block; }
+    .col-stack { display: flex; flex-direction: column; gap: 14px; }
 
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .panel-title { font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #c9d1d9; }
+
+    /* Program Monitor */
+    .pgm-monitor {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pgm-monitor.live-border { border-color: var(--live); }
+
+    .pgm-monitor video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .pgm-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .pgm-tag {
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .pgm-lower-third {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      background: rgba(9, 12, 16, 0.82);
+      border-left: 4px solid var(--accent);
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      z-index: 3;
+    }
+
+    /* Multi-Cam 2x2 Grid */
+    .multicam-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .multicam-grid { grid-template-columns: 1fr; }
+    }
+
+    .cam-slot {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cam-slot.active-pgm { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+    .slot-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .slot-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .slot-ov-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .slot-ov-box { transform-origin: center center; pointer-events: none; }
+    .slot-ov-box iframe { width: 100%; height: 100%; border: 0; background: transparent; display: block; }
+
+    /* Replay Deck */
+    .replay-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .replay-stage {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .replay-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Controls & Inputs */
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
-    .muted { color: var(--muted); font-size: 0.82rem; }
-    .live-txt { color: #7ee787; font-size: 0.78rem; font-weight: 700; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.73rem; color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 0.78rem; }
+    .live-dot { color: #3fb950; font-size: 0.74rem; font-weight: 700; }
 
-    .pill {
-      padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
-      background: rgba(248, 81, 73, 0.16); color: #ff7b72; border: 1px solid rgba(248, 81, 73, 0.35);
+    input, select, button {
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 0.84rem;
     }
-    .pill.live { background: rgba(46, 160, 67, 0.2); color: #7ee787; border-color: var(--success); }
 
-    button, input, select {
-      border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2);
-      color: var(--text); padding: 9px 12px; font-size: 0.9rem;
-    }
-
-    button { cursor: pointer; font-weight: 600; }
+    input[type="file"] { padding: 6px; font-size: 0.78rem; }
+    button { cursor: pointer; font-weight: 600; transition: filter 0.12s ease; }
+    button:hover { filter: brightness(1.08); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.success { background: var(--success); border-color: var(--success); color: #fff; }
-    button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    button.go { background: var(--ok); border-color: var(--ok); color: #fff; }
+    button.cut { background: var(--live); border-color: var(--live); color: #fff; }
+    button.warn { background: var(--warn); border-color: var(--warn); color: #111; }
+    button.sm { padding: 6px 9px; font-size: 0.76rem; }
 
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="topbar">
-      <div class="row">
-        <strong>CameraStream Control Panel</strong>
-        <span id="statusPill" class="pill">STANDBY</span>
-        <span id="dbInfo" class="muted">DB: Checking...</span>
-      </div>
-      <div class="row">
-        <a href="./" style="color: var(--accent); text-decoration: none; font-size: 0.88rem;">Camera App Link</a>
-        <button id="logoutBtn" class="hidden">Logout</button>
-      </div>
-    </header>
+  <header class="studio-header">
+    <div class="brand-group">
+      <span class="brand-title">CAMERASTREAM STUDIO</span>
+      <span id="onAirBadge" class="badge">STANDBY</span>
+      <span id="dbStatus" class="muted">Cams: 0</span>
+    </div>
+    <div class="header-actions">
+      <a href="./">Camera App</a>
+      <button id="logoutBtn" class="sm hidden">Logout</button>
+    </div>
+  </header>
 
-    <div id="loginBox" class="card" style="max-width: 400px; margin: 24px auto; width: 100%;">
-      <h3>Admin Sign In</h3>
-      <p class="muted">Sign in with your Firebase Email and Password.</p>
+  <!-- Sign In -->
+  <div id="loginView" class="auth-shell">
+    <div class="auth-card">
+      <h3>Studio Sign In</h3>
+      <p class="muted">Sign in with Firebase Email &amp; Password.</p>
       <div class="field">
         <label for="emailInp">Email</label>
         <input id="emailInp" type="email" placeholder="admin@example.com" />
@@ -107,50 +312,105 @@
         <label for="passInp">Password</label>
         <input id="passInp" type="password" placeholder="Password" />
       </div>
-      <button id="loginBtn" class="primary">Sign In</button>
-      <p id="errTxt" class="muted" style="color: var(--danger);"></p>
-    </div>
-
-    <div id="panelBox" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
-      <div class="grid-2">
-        <div class="card">
-          <h3>Program Switcher</h3>
-          <div class="field">
-            <label for="srcInp">Active Program Source</label>
-            <input id="srcInp" type="text" placeholder="Camera name or Replay" />
-          </div>
-          <div class="field">
-            <label for="bannerInp">Live Banner Text</label>
-            <input id="bannerInp" type="text" placeholder="LIVE" />
-          </div>
-          <div class="row">
-            <button id="goLiveBtn" class="success">Go LIVE</button>
-            <button id="stopLiveBtn" class="danger">Stop LIVE</button>
-            <button id="saveProgBtn" class="primary">Save Program</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Stream Keys</h3>
-          <div class="field">
-            <label for="ytInp">YouTube Stream Key</label>
-            <input id="ytInp" type="password" />
-          </div>
-          <div class="field">
-            <label for="fbInp">Facebook Stream Key</label>
-            <input id="fbInp" type="password" />
-          </div>
-          <button id="saveKeysBtn" class="primary">Save Keys</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Live Camera Preview & Overlay Fit</h3>
-        <p class="muted">Preview incoming cameras before Go LIVE, and adjust overlay URL, size, scale %, and position on top of the preview.</p>
-        <div id="camsGrid" class="grid-2"></div>
-      </div>
+      <button id="loginBtn" class="primary">Enter Studio</button>
+      <p id="loginErr" class="muted" style="color: #ff7b72;"></p>
     </div>
   </div>
+
+  <!-- Broadcast Studio -->
+  <main id="studioView" class="studio-grid hidden">
+    <!-- Left Column: Program Output + Live Controls -->
+    <div class="col-stack">
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Program Monitor (Live Output)</span>
+          <span id="pgmSourceLabel" class="muted">Source: None</span>
+        </div>
+
+        <div id="pgmMonitor" class="pgm-monitor">
+          <video id="pgmVideo" autoplay playsinline muted controls></video>
+          <div class="pgm-hud-top">
+            <span id="pgmModeTag" class="pgm-tag">PGM</span>
+            <span id="pgmStateTag" class="pgm-tag">STANDBY</span>
+          </div>
+          <div id="pgmBanner" class="pgm-lower-third">STANDBY</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="pgmSourceInp">Active Source</label>
+            <input id="pgmSourceInp" type="text" placeholder="Camera name or Replay" />
+          </div>
+          <div class="field">
+            <label for="pgmBannerInp">Banner Text</label>
+            <input id="pgmBannerInp" type="text" placeholder="LIVE" />
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="goLiveBtn" class="go">Go LIVE</button>
+          <button id="stopLiveBtn" class="cut">Stop LIVE</button>
+          <button id="syncPgmBtn" class="primary">Update Program</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Stream Destinations (RTMP / Keys)</span>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="ytKeyInp">YouTube Stream Key</label>
+            <input id="ytKeyInp" type="password" placeholder="Paste key" />
+          </div>
+          <div class="field">
+            <label for="fbKeyInp">Facebook Stream Key</label>
+            <input id="fbKeyInp" type="password" placeholder="Paste key" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="saveKeysBtn" class="primary sm">Save Stream Keys</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Multi-Cam Grid + Replay Deck -->
+    <div class="col-stack">
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Connected Cameras &amp; Overlay Fit</span>
+          <span class="muted">Max 4 Slots</span>
+        </div>
+        <div id="multiCamGrid" class="multicam-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Replay Deck</span>
+          <span class="muted">Preview &amp; Take Replay</span>
+        </div>
+        <div class="replay-box">
+          <div class="replay-stage">
+            <video id="replayVideo" controls playsinline></video>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="replayFileInp">Load Local Replay File</label>
+              <input id="replayFileInp" type="file" accept="video/*" />
+            </div>
+            <div class="field">
+              <label for="replayUrlInp">Or Replay Video URL</label>
+              <input id="replayUrlInp" type="url" placeholder="https://.../clip.mp4" />
+            </div>
+          </div>
+          <div class="row">
+            <button id="loadReplayUrlBtn" class="sm">Load URL</button>
+            <button id="playReplayPgmBtn" class="warn sm">Send Replay to Program</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
@@ -176,16 +436,19 @@
     const camsRef = ref(db, "camerastream/cameras");
     const keysRef = ref(db, "camerastream/keys");
 
-    const viewerId = "adm_" + Math.random().toString(36).slice(2, 7);
+    const viewerId = "studio_" + Math.random().toString(36).slice(2, 7);
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-    const peerConns = {}; // camId -> { pc, stream, queue }
+    const peerMap = {}; // camId -> { pc, stream, queue }
 
-    let camsObj = {};
-    let activeSrc = "";
-    let isLive = false;
+    let camsData = {};
+    let currentSource = "";
+    let currentBanner = "LIVE";
+    let isOnAir = false;
+    let replaySrcUrl = "";
 
+    // Auth
     document.getElementById("loginBtn").addEventListener("click", async () => {
-      document.getElementById("errTxt").textContent = "";
+      document.getElementById("loginErr").textContent = "";
       try {
         await signInWithEmailAndPassword(
           auth,
@@ -193,77 +456,112 @@
           document.getElementById("passInp").value
         );
       } catch (e) {
-        document.getElementById("errTxt").textContent = e.message;
+        document.getElementById("loginErr").textContent = e.message;
       }
     });
 
     document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
 
     onAuthStateChanged(auth, (user) => {
-      document.getElementById("loginBox").classList.toggle("hidden", Boolean(user));
-      document.getElementById("panelBox").classList.toggle("hidden", !user);
+      document.getElementById("loginView").classList.toggle("hidden", Boolean(user));
+      document.getElementById("studioView").classList.toggle("hidden", !user);
       document.getElementById("logoutBtn").classList.toggle("hidden", !user);
-      if (user) renderCams();
+      if (user) {
+        renderSlots();
+        syncProgramMonitor();
+      }
     });
 
-    async function writeProg(overrideLive = null) {
+    // Program Switcher
+    async function pushProgram(overrideLive = null, overrideSource = null) {
+      const src = (overrideSource !== null ? overrideSource : document.getElementById("pgmSourceInp").value).trim() || currentSource || "Camera";
+      const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "LIVE";
+      const live = overrideLive !== null ? overrideLive : isOnAir;
+
       await set(progRef, {
-        source: document.getElementById("srcInp").value.trim() || activeSrc,
-        banner: document.getElementById("bannerInp").value.trim() || "LIVE",
-        isLive: overrideLive !== null ? overrideLive : isLive,
+        source: src,
+        banner: ban,
+        isLive: live,
         updatedAt: Date.now()
       });
     }
 
-    document.getElementById("saveProgBtn").addEventListener("click", () => writeProg());
-    document.getElementById("goLiveBtn").addEventListener("click", () => writeProg(true));
-    document.getElementById("stopLiveBtn").addEventListener("click", () => writeProg(false));
+    document.getElementById("goLiveBtn").addEventListener("click", () => pushProgram(true));
+    document.getElementById("stopLiveBtn").addEventListener("click", () => pushProgram(false));
+    document.getElementById("syncPgmBtn").addEventListener("click", () => pushProgram());
 
+    // Stream Keys
     document.getElementById("saveKeysBtn").addEventListener("click", async () => {
       await set(keysRef, {
-        ytKey: document.getElementById("ytInp").value.trim(),
-        fbKey: document.getElementById("fbInp").value.trim()
+        ytKey: document.getElementById("ytKeyInp").value.trim(),
+        fbKey: document.getElementById("fbKeyInp").value.trim()
       });
-      alert("Keys saved.");
+      alert("Stream keys saved.");
     });
 
-    async function connectWebRtcToCamera(camId, videoEl, rtcStatusEl) {
-      if (peerConns[camId]) {
-        if (peerConns[camId].stream) videoEl.srcObject = peerConns[camId].stream;
+    // Replay Deck
+    const replayVideo = document.getElementById("replayVideo");
+    document.getElementById("replayFileInp").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      replaySrcUrl = URL.createObjectURL(file);
+      replayVideo.src = replaySrcUrl;
+      replayVideo.play().catch(() => {});
+    });
+
+    document.getElementById("loadReplayUrlBtn").addEventListener("click", () => {
+      const u = document.getElementById("replayUrlInp").value.trim();
+      if (!u) return;
+      replaySrcUrl = u;
+      replayVideo.src = u;
+      replayVideo.play().catch(() => {});
+    });
+
+    document.getElementById("playReplayPgmBtn").addEventListener("click", async () => {
+      document.getElementById("pgmSourceInp").value = "Replay";
+      await pushProgram(true, "Replay");
+      syncProgramMonitor();
+    });
+
+    // WebRTC Receiver per Camera
+    async function attachCameraStream(camId, videoEl, statusEl) {
+      if (peerMap[camId]) {
+        if (peerMap[camId].stream) videoEl.srcObject = peerMap[camId].stream;
         return;
       }
 
       const pc = new RTCPeerConnection(rtcConfig);
       const remoteStream = new MediaStream();
       const entry = { pc, stream: remoteStream, queue: [] };
-      peerConns[camId] = entry;
+      peerMap[camId] = entry;
       videoEl.srcObject = remoteStream;
 
       pc.ontrack = (ev) => {
         ev.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t));
         videoEl.srcObject = remoteStream;
+        syncProgramMonitor();
       };
 
       pc.onconnectionstatechange = () => {
-        if (rtcStatusEl) rtcStatusEl.textContent = `Feed: ${pc.connectionState}`;
+        if (statusEl) statusEl.textContent = pc.connectionState.toUpperCase();
       };
 
-      const vPath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
+      const basePath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
       pc.onicecandidate = (ev) => {
         if (ev.candidate) {
-          push(ref(db, `${vPath}/viewerCandidates`), ev.candidate.toJSON()).catch(() => {});
+          push(ref(db, `${basePath}/viewerCandidates`), ev.candidate.toJSON()).catch(() => {});
         }
       };
 
       const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
       await pc.setLocalDescription(offer);
 
-      await set(ref(db, vPath), {
+      await set(ref(db, basePath), {
         offer: { type: offer.type, sdp: offer.sdp },
         createdAt: Date.now()
       });
 
-      onValue(ref(db, `${vPath}/answer`), async (snap) => {
+      onValue(ref(db, `${basePath}/answer`), async (snap) => {
         const ans = snap.val();
         if (ans && !pc.currentRemoteDescription) {
           await pc.setRemoteDescription(new RTCSessionDescription(ans));
@@ -274,8 +572,8 @@
         }
       });
 
-      onChildAdded(ref(db, `${vPath}/senderCandidates`), async (candSnap) => {
-        const c = candSnap.val();
+      onChildAdded(ref(db, `${basePath}/senderCandidates`), async (cSnap) => {
+        const c = cSnap.val();
         if (!c) return;
         if (pc.remoteDescription) {
           try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
@@ -285,7 +583,39 @@
       });
     }
 
-    function applyPreviewOverlay(layerEl, boxEl, frameEl, cfg) {
+    function syncProgramMonitor() {
+      const pgmVid = document.getElementById("pgmVideo");
+      const srcLabel = document.getElementById("pgmSourceLabel");
+      const modeTag = document.getElementById("pgmModeTag");
+      const stateTag = document.getElementById("pgmStateTag");
+      const bannerEl = document.getElementById("pgmBanner");
+      const monBox = document.getElementById("pgmMonitor");
+
+      srcLabel.textContent = `Source: ${currentSource || "None"}`;
+      modeTag.textContent = currentSource.toLowerCase() === "replay" ? "REPLAY" : "PGM";
+      stateTag.textContent = isOnAir ? "ON AIR" : "STANDBY";
+      bannerEl.textContent = isOnAir ? `${currentSource || "PGM"} • ${currentBanner}` : "STANDBY";
+      monBox.classList.toggle("live-border", isOnAir);
+
+      if (currentSource.toLowerCase() === "replay" && replaySrcUrl) {
+        pgmVid.srcObject = null;
+        if (pgmVid.src !== replaySrcUrl) pgmVid.src = replaySrcUrl;
+        pgmVid.muted = false;
+        pgmVid.play().catch(() => {});
+        return;
+      }
+
+      pgmVid.removeAttribute("src");
+      const matchedCam = Object.values(camsData).find(
+        (c) => (c.name || c.id).toLowerCase() === currentSource.toLowerCase()
+      ) || Object.values(camsData)[0];
+
+      if (matchedCam && peerMap[matchedCam.id]?.stream) {
+        pgmVid.srcObject = peerMap[matchedCam.id].stream;
+      }
+    }
+
+    function fitOverlayInSlot(layerEl, boxEl, frameEl, cfg) {
       const posMap = {
         "center": ["center", "center"],
         "top-left": ["flex-start", "flex-start"],
@@ -297,13 +627,12 @@
       layerEl.style.justifyContent = jc;
       layerEl.style.alignItems = ai;
 
-      const w = Number(cfg.w || 1280);
-      const h = Number(cfg.h || 720);
-      const scale = Number(cfg.scale || 100);
+      const stageW = layerEl.clientWidth || 320;
+      const scaleFactor = (stageW / 1280) * (Number(cfg.scale || 100) / 100);
 
-      boxEl.style.width = `${w}px`;
-      boxEl.style.height = `${h}px`;
-      boxEl.style.transform = `scale(${scale / 100})`;
+      boxEl.style.width = `${Number(cfg.w || 1280)}px`;
+      boxEl.style.height = `${Number(cfg.h || 720)}px`;
+      boxEl.style.transform = `scale(${scaleFactor.toFixed(4)})`;
 
       if (cfg.url) {
         if (frameEl.src !== cfg.url) frameEl.src = cfg.url;
@@ -314,158 +643,175 @@
       }
     }
 
-    function renderCams() {
-      const grid = document.getElementById("camsGrid");
-      const list = Object.values(camsObj || {});
-      document.getElementById("dbInfo").textContent = `Cams: ${list.length}`;
+    function renderSlots() {
+      const grid = document.getElementById("multiCamGrid");
+      const cams = Object.values(camsData || {}).slice(0, 4);
+      document.getElementById("dbStatus").textContent = `Cams: ${Object.keys(camsData || {}).length}`;
       grid.innerHTML = "";
 
-      if (!list.length) {
-        grid.innerHTML = `<p class="muted">No cameras registered yet. Tap Start Live on a camera device.</p>`;
-        return;
-      }
+      for (let i = 0; i < 4; i++) {
+        const cam = cams[i];
+        const card = document.createElement("div");
+        card.className = "cam-slot";
 
-      list.forEach((c) => {
-        const div = document.createElement("div");
-        div.className = "cam-box";
-        div.innerHTML = `
+        if (!cam) {
+          card.innerHTML = `
+            <div class="row" style="justify-content: space-between;">
+              <span class="muted">CAM ${i + 1}</span>
+              <span class="muted">EMPTY SLOT</span>
+            </div>
+            <div class="slot-stage" style="display:flex;align-items:center;justify-content:center;">
+              <span class="muted">Waiting for camera...</span>
+            </div>
+          `;
+          grid.appendChild(card);
+          continue;
+        }
+
+        const camTitle = cam.name || cam.id;
+        if (currentSource.toLowerCase() === camTitle.toLowerCase()) {
+          card.classList.add("active-pgm");
+        }
+
+        card.innerHTML = `
           <div class="row" style="justify-content: space-between;">
-            <strong>${esc(c.name || c.id)}</strong>
-            <span class="muted rtc-st">${c.isLive ? "● LIVE" : "○ OFFLINE"}</span>
+            <strong>${esc(camTitle)}</strong>
+            <span class="${cam.isLive ? "live-dot" : "muted"} cam-rtc">${cam.isLive ? "LIVE" : "OFF"}</span>
           </div>
 
-          <div class="preview-stage">
-            <video autoplay playsinline muted controls></video>
-            <div class="preview-ov-layer">
-              <div class="preview-ov-box hidden">
-                <iframe></iframe>
-              </div>
+          <div class="slot-stage">
+            <video autoplay playsinline muted></video>
+            <div class="slot-ov-layer">
+              <div class="slot-ov-box hidden"><iframe></iframe></div>
             </div>
           </div>
 
           <div class="field">
-            <label>Web Overlay URL</label>
-            <input type="url" class="o-url" value="${esc(c.webOverlayUrl || "")}" placeholder="https://..." />
+            <label>Overlay URL</label>
+            <input type="url" class="s-url" value="${esc(cam.webOverlayUrl || "")}" placeholder="https://..." />
           </div>
           <div class="grid-2">
             <div class="field">
               <label>Position</label>
-              <select class="o-pos">
-                <option value="center" ${(c.overlayPosition || "center") === "center" ? "selected" : ""}>Center</option>
-                <option value="top-left" ${c.overlayPosition === "top-left" ? "selected" : ""}>Top Left</option>
-                <option value="top-right" ${c.overlayPosition === "top-right" ? "selected" : ""}>Top Right</option>
-                <option value="bottom-left" ${c.overlayPosition === "bottom-left" ? "selected" : ""}>Bottom Left</option>
-                <option value="bottom-right" ${c.overlayPosition === "bottom-right" ? "selected" : ""}>Bottom Right</option>
+              <select class="s-pos">
+                <option value="center" ${(cam.overlayPosition || "center") === "center" ? "selected" : ""}>Center</option>
+                <option value="top-left" ${cam.overlayPosition === "top-left" ? "selected" : ""}>Top Left</option>
+                <option value="top-right" ${cam.overlayPosition === "top-right" ? "selected" : ""}>Top Right</option>
+                <option value="bottom-left" ${cam.overlayPosition === "bottom-left" ? "selected" : ""}>Bottom Left</option>
+                <option value="bottom-right" ${cam.overlayPosition === "bottom-right" ? "selected" : ""}>Bottom Right</option>
               </select>
             </div>
             <div class="field">
               <label>Scale (%)</label>
-              <input type="number" class="o-s" min="20" max="250" value="${Number(c.overlayScale || 100)}" />
+              <input type="number" class="s-scale" min="20" max="250" value="${Number(cam.overlayScale || 100)}" />
             </div>
             <div class="field">
               <label>Width (px)</label>
-              <input type="number" class="o-w" min="100" max="3840" value="${Number(c.overlayWidth || 1280)}" />
+              <input type="number" class="s-w" min="100" max="3840" value="${Number(cam.overlayWidth || 1280)}" />
             </div>
             <div class="field">
               <label>Height (px)</label>
-              <input type="number" class="o-h" min="100" max="2160" value="${Number(c.overlayHeight || 720)}" />
+              <input type="number" class="s-h" min="100" max="2160" value="${Number(cam.overlayHeight || 720)}" />
             </div>
           </div>
 
           <div class="row">
-            <button class="primary o-save">Save & Fit Overlay</button>
-            <button class="o-prog">Send to Program</button>
+            <button class="primary sm s-save">Fit &amp; Sync</button>
+            <button class="cut sm s-take">Take to PGM</button>
           </div>
         `;
 
-        const vid = div.querySelector("video");
-        const rtcSt = div.querySelector(".rtc-st");
-        const layerEl = div.querySelector(".preview-ov-layer");
-        const boxEl = div.querySelector(".preview-ov-box");
-        const frameEl = div.querySelector("iframe");
+        const vid = card.querySelector("video");
+        const rtcEl = card.querySelector(".cam-rtc");
+        const layerEl = card.querySelector(".slot-ov-layer");
+        const boxEl = card.querySelector(".slot-ov-box");
+        const frameEl = card.querySelector("iframe");
 
-        const readInputs = () => ({
-          url: div.querySelector(".o-url").value.trim(),
-          pos: div.querySelector(".o-pos").value,
-          w: Number(div.querySelector(".o-w").value || 1280),
-          h: Number(div.querySelector(".o-h").value || 720),
-          scale: Number(div.querySelector(".o-s").value || 100)
+        const getCfg = () => ({
+          url: card.querySelector(".s-url").value.trim(),
+          pos: card.querySelector(".s-pos").value,
+          scale: Number(card.querySelector(".s-scale").value || 100),
+          w: Number(card.querySelector(".s-w").value || 1280),
+          h: Number(card.querySelector(".s-h").value || 720)
         });
 
-        applyPreviewOverlay(layerEl, boxEl, frameEl, readInputs());
+        requestAnimationFrame(() => fitOverlayInSlot(layerEl, boxEl, frameEl, getCfg()));
 
-        ["o-url", "o-pos", "o-w", "o-h", "o-s"].forEach((cls) => {
-          div.querySelector("." + cls).addEventListener("input", () => {
-            applyPreviewOverlay(layerEl, boxEl, frameEl, readInputs());
+        ["s-url", "s-pos", "s-scale", "s-w", "s-h"].forEach((cls) => {
+          card.querySelector("." + cls).addEventListener("input", () => {
+            fitOverlayInSlot(layerEl, boxEl, frameEl, getCfg());
           });
         });
 
-        if (c.isLive && auth.currentUser) {
-          connectWebRtcToCamera(c.id, vid, rtcSt);
+        if (cam.isLive && auth.currentUser) {
+          attachCameraStream(cam.id, vid, rtcEl);
         }
 
-        div.querySelector(".o-save").addEventListener("click", async () => {
-          const vals = readInputs();
-          await update(ref(db, `camerastream/cameras/${c.id}`), {
-            webOverlayUrl: vals.url,
-            overlayPosition: vals.pos,
-            overlayWidth: vals.w,
-            overlayHeight: vals.h,
-            overlayScale: vals.scale
+        card.querySelector(".s-save").addEventListener("click", async () => {
+          const cfg = getCfg();
+          await update(ref(db, `camerastream/cameras/${cam.id}`), {
+            webOverlayUrl: cfg.url,
+            overlayPosition: cfg.pos,
+            overlayScale: cfg.scale,
+            overlayWidth: cfg.w,
+            overlayHeight: cfg.h
           });
-          alert("Overlay saved & synced to camera.");
+          alert("Overlay synced.");
         });
 
-        div.querySelector(".o-prog").addEventListener("click", async () => {
-          activeSrc = c.name || c.id;
-          document.getElementById("srcInp").value = activeSrc;
-          await update(progRef, { source: activeSrc, updatedAt: Date.now() });
+        card.querySelector(".s-take").addEventListener("click", async () => {
+          document.getElementById("pgmSourceInp").value = camTitle;
+          await pushProgram(true, camTitle);
         });
 
-        grid.appendChild(div);
-      });
+        grid.appendChild(card);
+      }
     }
 
-    function esc(v) {
-      return String(v ?? "").replace(/[&<>"']/g, (m) => ({
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (m) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
     }
 
     onValue(camsRef, (snap) => {
-      camsObj = snap.val() || {};
-      renderCams();
-    }, (err) => {
-      document.getElementById("dbInfo").textContent = "DB Error";
-      console.error(err);
+      camsData = snap.val() || {};
+      renderSlots();
+      syncProgramMonitor();
+    }, () => {
+      document.getElementById("dbStatus").textContent = "DB Error";
     });
 
     onValue(progRef, (snap) => {
       const p = snap.val();
       if (!p) return;
-      activeSrc = p.source || "";
-      isLive = Boolean(p.isLive);
+      currentSource = p.source || "";
+      currentBanner = p.banner || "LIVE";
+      isOnAir = Boolean(p.isLive);
 
-      const pill = document.getElementById("statusPill");
-      pill.textContent = isLive ? `LIVE • ${activeSrc || "CAM"}` : "STANDBY";
-      pill.classList.toggle("live", isLive);
+      const badge = document.getElementById("onAirBadge");
+      badge.textContent = isOnAir ? `ON AIR • ${currentSource || "PGM"}` : "STANDBY";
+      badge.classList.toggle("on-air", isOnAir);
 
-      if (document.activeElement !== document.getElementById("srcInp")) {
-        document.getElementById("srcInp").value = activeSrc;
+      if (document.activeElement !== document.getElementById("pgmSourceInp")) {
+        document.getElementById("pgmSourceInp").value = currentSource;
       }
-      if (document.activeElement !== document.getElementById("bannerInp")) {
-        document.getElementById("bannerInp").value = p.banner || "";
+      if (document.activeElement !== document.getElementById("pgmBannerInp")) {
+        document.getElementById("pgmBannerInp").value = currentBanner;
       }
+
+      renderSlots();
+      syncProgramMonitor();
     });
 
     onValue(keysRef, (snap) => {
       const k = snap.val();
       if (!k) return;
-      if (document.activeElement !== document.getElementById("ytInp") && k.ytKey) {
-        document.getElementById("ytInp").value = k.ytKey;
+      if (document.activeElement !== document.getElementById("ytKeyInp") && k.ytKey) {
+        document.getElementById("ytKeyInp").value = k.ytKey;
       }
-      if (document.activeElement !== document.getElementById("fbInp") && k.fbKey) {
-        document.getElementById("fbInp").value = k.fbKey;
+      if (document.activeElement !== document.getElementById("fbKeyInp") && k.fbKey) {
+        document.getElementById("fbKeyInp").value = k.fbKey;
       }
     });
   </script>
