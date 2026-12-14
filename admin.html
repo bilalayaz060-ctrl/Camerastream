@@ -285,6 +285,31 @@
       display: block;
     }
 
+    /* Delete Choice Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    }
+
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
@@ -468,9 +493,22 @@
     </div>
   </main>
 
+  <!-- Delete Camera Choice Modal -->
+  <div id="deleteModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="deleteModalTitle">Delete Camera</h3>
+      <p id="deleteModalDesc" class="muted">Do you want to save the video before deleting this camera, or delete without saving video?</p>
+      <div class="row" style="justify-content: flex-end; margin-top: 4px;">
+        <button id="cancelDeleteBtn" class="sm">Cancel</button>
+        <button id="deleteNoSaveBtn" class="cut sm">Delete Without Saving Video</button>
+        <button id="deleteWithSaveBtn" class="go sm">Save Video &amp; Delete</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-    import { getDatabase, ref, set, update, push, onValue, onChildAdded } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+    import { getDatabase, ref, set, update, push, onValue, onChildAdded, remove } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 
     const firebaseConfig = {
@@ -505,6 +543,7 @@
     let replaySrcUrl = "";
     let isEditingLayers = true;
     let screenRotation = 0;
+    let pendingDeleteCam = null;
 
     let rects = {
       web: { left: 0, top: 76, width: 100, height: 24 },
@@ -804,6 +843,18 @@
       syncProgramMonitor();
     });
 
+    function downloadBlob(chunks, mimeType, camTitle) {
+      if (!chunks || !chunks.length) return false;
+      const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${camTitle.replace(/\s+/g, "_")}_${Date.now()}.webm`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return true;
+    }
+
     function toggleCamRecording(camId, camTitle, btnEl) {
       const stream = peerMap[camId]?.stream;
       if (!stream || stream.getTracks().length === 0) {
@@ -813,7 +864,7 @@
 
       if (recorders[camId] && recorders[camId].recorder.state === "recording") {
         recorders[camId].recorder.stop();
-        btnEl.textContent = "Record & Save";
+        if (btnEl) btnEl.textContent = "Record & Save";
         return;
       }
 
@@ -831,19 +882,99 @@
       };
 
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${camTitle.replace(/\s+/g, "_")}_${Date.now()}.webm`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        downloadBlob(chunks, recorder.mimeType, camTitle);
       };
 
       recorders[camId] = { recorder, chunks };
       recorder.start();
-      btnEl.textContent = "Stop & Download";
+      if (btnEl) btnEl.textContent = "Stop & Download";
     }
+
+    const deleteModal = document.getElementById("deleteModal");
+    const deleteModalTitle = document.getElementById("deleteModalTitle");
+    const deleteModalDesc = document.getElementById("deleteModalDesc");
+
+    function openDeleteModal(camId, camTitle) {
+      pendingDeleteCam = { camId, camTitle };
+      deleteModalTitle.textContent = `Delete "${camTitle}"?`;
+      deleteModalDesc.textContent = "Choose whether to save the camera video first or delete without saving video.";
+      deleteModal.classList.remove("hidden");
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteCam = null;
+      deleteModal.classList.add("hidden");
+    }
+
+    document.getElementById("cancelDeleteBtn").addEventListener("click", closeDeleteModal);
+
+    async function removeCameraFromStudio(camId, camTitle) {
+      if (recorders[camId] && recorders[camId].recorder.state === "recording") {
+        try { recorders[camId].recorder.stop(); } catch (_) {}
+      }
+      delete recorders[camId];
+
+      if (peerMap[camId]?.pc) {
+        try { peerMap[camId].pc.close(); } catch (_) {}
+      }
+      delete peerMap[camId];
+
+      await remove(ref(db, `camerastream/cameras/${camId}`)).catch(() => {});
+      await remove(ref(db, `camerastream/rtc/${camId}`)).catch(() => {});
+
+      if (activeCamId === camId) {
+        activeCamId = "";
+        currentSource = "";
+        document.getElementById("pgmSourceInp").value = "";
+        await update(progRef, { activeCamId: "", source: "", updatedAt: Date.now() }).catch(() => {});
+      }
+
+      delete camsData[camId];
+      renderLiveCameras();
+      syncProgramMonitor();
+    }
+
+    document.getElementById("deleteNoSaveBtn").addEventListener("click", async () => {
+      if (!pendingDeleteCam) return;
+      const { camId, camTitle } = pendingDeleteCam;
+      closeDeleteModal();
+      await removeCameraFromStudio(camId, camTitle);
+    });
+
+    document.getElementById("deleteWithSaveBtn").addEventListener("click", async () => {
+      if (!pendingDeleteCam) return;
+      const { camId, camTitle } = pendingDeleteCam;
+      closeDeleteModal();
+
+      const existing = recorders[camId];
+      if (existing && existing.recorder.state === "recording") {
+        const recObj = existing.recorder;
+        const chunksArr = existing.chunks;
+        recObj.onstop = () => {
+          downloadBlob(chunksArr, recObj.mimeType, camTitle);
+        };
+        recObj.stop();
+        await new Promise((r) => setTimeout(r, 350));
+      } else if (existing && existing.chunks && existing.chunks.length) {
+        downloadBlob(existing.chunks, existing.recorder?.mimeType, camTitle);
+      } else if (peerMap[camId]?.stream && peerMap[camId].stream.getTracks().length) {
+        const stream = peerMap[camId].stream;
+        try {
+          const tempChunks = [];
+          const tempRec = new MediaRecorder(stream);
+          tempRec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) tempChunks.push(ev.data);
+          };
+          tempRec.start();
+          await new Promise((r) => setTimeout(r, 900));
+          tempRec.stop();
+          await new Promise((r) => setTimeout(r, 250));
+          downloadBlob(tempChunks, tempRec.mimeType, camTitle);
+        } catch (_) {}
+      }
+
+      await removeCameraFromStudio(camId, camTitle);
+    });
 
     async function attachCameraStream(camId, videoEl, statusEl) {
       if (peerMap[camId]) {
@@ -987,7 +1118,10 @@
         card.innerHTML = `
           <div class="row" style="justify-content: space-between;">
             <strong>${esc(camTitle)}</strong>
-            <span class="live-dot cam-rtc">LIVE</span>
+            <div class="row" style="gap: 6px;">
+              <span class="live-dot cam-rtc">LIVE</span>
+              <button class="cut sm s-del">Delete</button>
+            </div>
           </div>
 
           <div class="slot-stage">
@@ -1036,6 +1170,8 @@
         const recBtn = card.querySelector(".s-rec");
         recBtn.addEventListener("click", () => toggleCamRecording(cam.id, camTitle, recBtn));
 
+        card.querySelector(".s-del").addEventListener("click", () => openDeleteModal(cam.id, camTitle));
+
         grid.appendChild(card);
       });
     }
@@ -1063,7 +1199,7 @@
       const p = snap.val();
       if (!p) return;
       if (p.activeCamId !== undefined) activeCamId = p.activeCamId || "";
-      if (p.source) currentSource = p.source;
+      if (p.source !== undefined) currentSource = p.source || "";
       currentBanner = p.banner || "MONITOR";
       if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
       if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
