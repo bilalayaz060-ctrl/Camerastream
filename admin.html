@@ -109,7 +109,8 @@
       touch-action: none;
     }
 
-    .pgm-monitor video {
+    .pgm-monitor video,
+    .pgm-monitor img#pgmIpImg {
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -260,7 +261,8 @@
       border: 1px solid var(--border);
     }
 
-    .slot-stage video {
+    .slot-stage video,
+    .slot-stage img {
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -386,6 +388,7 @@
 
         <div id="pgmMonitor" class="pgm-monitor">
           <video id="pgmVideo" autoplay playsinline muted></video>
+          <img id="pgmIpImg" class="hidden" alt="IP Camera Stream" />
 
           <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left: 14%; top: 76%; width: 72%; height: 11%;">
             <span class="ov-chip">Web Overlay</span>
@@ -470,6 +473,22 @@
           <span class="panel-title">Active Live Cameras</span>
           <span id="activeMicLabel" class="muted">Mic: Auto</span>
         </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="ipCamNameInp">IP Camera Name</label>
+            <input id="ipCamNameInp" type="text" placeholder="e.g. IP Cam 1" />
+          </div>
+          <div class="field">
+            <label for="ipCamUrlInp">IP Webcam URL (/video)</label>
+            <input id="ipCamUrlInp" type="url" placeholder="http://192.168.1.40:8080/video" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="addIpCamBtn" class="primary sm">+ Add IP Camera</button>
+          <span class="muted">Tip: HTTPS साइट पर http:// IP के लिए Chrome में Insecure Content Allow करें।</span>
+        </div>
+
         <div id="multiCamGrid" class="multicam-grid"></div>
       </section>
 
@@ -597,6 +616,7 @@
 
     const pgmMonitor = document.getElementById("pgmMonitor");
     const pgmVideo = document.getElementById("pgmVideo");
+    const pgmIpImg = document.getElementById("pgmIpImg");
     const webBox = document.getElementById("webOvBox");
     const webFrame = document.getElementById("webOvFrame");
     const logoBox = document.getElementById("logoOvBox");
@@ -611,6 +631,7 @@
       screenRotation = deg;
       const fillScale = (deg === 90 || deg === 270) ? 1.56 : 1;
       pgmVideo.style.transform = `rotate(${deg}deg) scale(${fillScale})`;
+      pgmIpImg.style.transform = `rotate(${deg}deg) scale(${fillScale})`;
       rotLabel.textContent = `Screen Angle: ${deg}° (Full Screen)`;
     }
 
@@ -639,7 +660,6 @@
     }
 
     function getSlimScale(heightPct) {
-      // Base overlay height is 18%; shrinking height below 18% scales the overlay proportionally so content isn't clipped
       const baseH = 18;
       if (heightPct >= baseH) return 1;
       return Math.max(0.35, Number((heightPct / baseH).toFixed(3)));
@@ -856,9 +876,12 @@
       const src = (overrideSource !== null ? overrideSource : document.getElementById("pgmSourceInp").value).trim() || currentSource || "Camera";
       const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "MONITOR";
       const cid = overrideCamId !== null ? overrideCamId : activeCamId;
+      const camObj = cid ? camsData[cid] : null;
 
       await set(progRef, {
         activeCamId: cid,
+        activeCamType: camObj?.type || "rtc",
+        activeStreamUrl: camObj?.type === "ip" ? (camObj.streamUrl || "") : "",
         activeMicCamId: activeMicCamId || cid,
         source: src,
         banner: ban,
@@ -872,6 +895,32 @@
     }
 
     document.getElementById("syncPgmBtn").addEventListener("click", () => pushProgram());
+
+    document.getElementById("addIpCamBtn").addEventListener("click", async () => {
+      const name = document.getElementById("ipCamNameInp").value.trim() || `IP Cam ${Date.now().toString().slice(-3)}`;
+      let url = document.getElementById("ipCamUrlInp").value.trim();
+      if (!url) {
+        alert("Please enter IP Webcam URL (e.g. http://192.168.1.40:8080/video)");
+        return;
+      }
+      if (!url.includes("/video") && !url.includes("/videofeed") && !url.includes(".mjpg")) {
+        url = url.replace(/\/+$/, "") + "/video";
+      }
+      const camId = "ip_" + Date.now();
+      await set(ref(db, `camerastream/cameras/${camId}`), {
+        id: camId,
+        name,
+        type: "ip",
+        streamUrl: url,
+        isLive: true,
+        micEnabled: false,
+        webOverlayUrl: "",
+        overlayBox: { left: 14, top: 76, width: 72, height: 11 },
+        updatedAt: Date.now()
+      });
+      document.getElementById("ipCamNameInp").value = "";
+      document.getElementById("ipCamUrlInp").value = "";
+    });
 
     async function selectCameraMic(targetCamId) {
       const liveCams = getActiveLiveCameras();
@@ -930,7 +979,7 @@
     function toggleCamRecording(camId, camTitle, btnEl) {
       const stream = peerMap[camId]?.stream;
       if (!stream || stream.getTracks().length === 0) {
-        alert("No active stream to record yet.");
+        alert("No active WebRTC stream to record yet.");
         return;
       }
 
@@ -999,7 +1048,7 @@
         currentSource = "";
         webOverlayUrl = "";
         document.getElementById("pgmSourceInp").value = "";
-        await update(progRef, { activeCamId: "", source: "", overlayUrl: "", updatedAt: Date.now() }).catch(() => {});
+        await update(progRef, { activeCamId: "", activeCamType: "", activeStreamUrl: "", source: "", overlayUrl: "", updatedAt: Date.now() }).catch(() => {});
       }
 
       if (activeMicCamId === camId) {
@@ -1158,6 +1207,9 @@
       renderLayers();
 
       if (currentSource.toLowerCase() === "replay" && replaySrcUrl) {
+        pgmIpImg.classList.add("hidden");
+        pgmIpImg.removeAttribute("src");
+        pgmVideo.classList.remove("hidden");
         pgmVideo.srcObject = null;
         if (pgmVideo.src !== replaySrcUrl) pgmVideo.src = replaySrcUrl;
         pgmVideo.muted = false;
@@ -1165,7 +1217,20 @@
         return;
       }
 
+      if (matchedCam && matchedCam.type === "ip" && matchedCam.streamUrl) {
+        pgmVideo.srcObject = null;
+        pgmVideo.removeAttribute("src");
+        pgmVideo.classList.add("hidden");
+        if (pgmIpImg.src !== matchedCam.streamUrl) pgmIpImg.src = matchedCam.streamUrl;
+        pgmIpImg.classList.remove("hidden");
+        return;
+      }
+
+      pgmIpImg.classList.add("hidden");
+      pgmIpImg.removeAttribute("src");
+      pgmVideo.classList.remove("hidden");
       pgmVideo.removeAttribute("src");
+
       if (matchedCam && peerMap[matchedCam.id]?.stream) {
         pgmVideo.srcObject = peerMap[matchedCam.id].stream;
         pgmVideo.muted = !(micCam && micCam.id === matchedCam.id);
@@ -1182,7 +1247,7 @@
       grid.innerHTML = "";
 
       if (liveCams.length === 0) {
-        grid.innerHTML = `<p class="muted" style="grid-column: 1 / -1;">No live cameras yet. Start camera on mobile app to appear here.</p>`;
+        grid.innerHTML = `<p class="muted" style="grid-column: 1 / -1;">No live cameras yet. Add an IP camera or start camera on mobile app.</p>`;
         return;
       }
 
@@ -1190,6 +1255,7 @@
 
       liveCams.forEach((cam) => {
         const camTitle = cam.name || cam.id;
+        const isIpCam = cam.type === "ip";
         const card = document.createElement("div");
         card.className = "cam-slot";
         if (activeCam && activeCam.id === cam.id) {
@@ -1197,20 +1263,22 @@
         }
 
         const isRec = Boolean(recorders[cam.id] && recorders[cam.id].recorder.state === "recording");
-        const isMicOn = cam.micEnabled !== false && (!activeMicCamId || activeMicCamId === cam.id);
+        const isMicOn = !isIpCam && cam.micEnabled !== false && (!activeMicCamId || activeMicCamId === cam.id);
 
         card.innerHTML = `
           <div class="row" style="justify-content: space-between;">
             <strong>${esc(camTitle)}</strong>
             <div class="row" style="gap: 6px;">
-              <span class="live-dot cam-rtc">LIVE</span>
-              <button class="sm s-mic ${isMicOn ? "mic-on" : "mic-off"}">${isMicOn ? "Mic On" : "Mic Off"}</button>
+              <span class="live-dot cam-rtc">${isIpCam ? "IP CAM" : "LIVE"}</span>
+              ${isIpCam ? "" : `<button class="sm s-mic ${isMicOn ? "mic-on" : "mic-off"}">${isMicOn ? "Mic On" : "Mic Off"}</button>`}
               <button class="cut sm s-del">Delete</button>
             </div>
           </div>
 
           <div class="slot-stage">
-            <video autoplay playsinline muted></video>
+            ${isIpCam
+              ? `<img src="${esc(cam.streamUrl || "")}" alt="${esc(camTitle)}" />`
+              : `<video autoplay playsinline muted></video>`}
           </div>
 
           <div class="field">
@@ -1221,18 +1289,19 @@
           <div class="row">
             <button class="go sm s-save-ov">Save Overlay</button>
             <button class="primary sm s-apply">Show on PGM</button>
-            <button class="warn sm s-rec">${isRec ? "Stop & Download" : "Record & Save"}</button>
+            ${isIpCam ? "" : `<button class="warn sm s-rec">${isRec ? "Stop & Download" : "Record & Save"}</button>`}
           </div>
         `;
 
         const vid = card.querySelector("video");
         const rtcEl = card.querySelector(".cam-rtc");
 
-        if (auth.currentUser) {
+        if (!isIpCam && auth.currentUser && vid) {
           attachCameraStream(cam.id, vid, rtcEl);
         }
 
-        card.querySelector(".s-mic").addEventListener("click", () => selectCameraMic(cam.id));
+        const micBtn = card.querySelector(".s-mic");
+        if (micBtn) micBtn.addEventListener("click", () => selectCameraMic(cam.id));
 
         card.querySelector(".s-save-ov").addEventListener("click", async (e) => {
           const btn = e.currentTarget;
@@ -1279,6 +1348,8 @@
           });
           await update(progRef, {
             activeCamId: cam.id,
+            activeCamType: isIpCam ? "ip" : "rtc",
+            activeStreamUrl: isIpCam ? (cam.streamUrl || "") : "",
             source: camTitle,
             overlayUrl: webOverlayUrl,
             overlayBox: rects.web,
@@ -1292,7 +1363,9 @@
         });
 
         const recBtn = card.querySelector(".s-rec");
-        recBtn.addEventListener("click", () => toggleCamRecording(cam.id, camTitle, recBtn));
+        if (recBtn) {
+          recBtn.addEventListener("click", () => toggleCamRecording(cam.id, camTitle, recBtn));
+        }
 
         card.querySelector(".s-del").addEventListener("click", () => openDeleteModal(cam.id, camTitle));
 
