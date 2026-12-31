@@ -8,34 +8,169 @@
   <meta name="theme-color" content="#090c10" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    html, body { width: 100vw; height: 100dvh; background: #000; color: #fff; overflow: hidden; }
-    .stage {
-      position: relative; width: 100vw; height: 100dvh; background: #000; overflow: hidden;
-      display: flex; align-items: center; justify-content: center; z-index: 1; touch-action: none;
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
     }
-    video#camVideo { position: relative; width: 100vw; height: 100dvh; object-fit: cover; display: block; transform-origin: center center; z-index: 1; }
-    .mobile-ov { position: absolute; pointer-events: none; overflow: hidden; max-width: 100%; max-height: 100%; }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+      touch-action: none;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    video#camVideo {
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+      transform-origin: center center;
+      z-index: 1;
+    }
+
+    .mobile-ov {
+      position: absolute;
+      pointer-events: none;
+      overflow: hidden;
+      max-width: 100%;
+      max-height: 100%;
+    }
     .mobile-ov.web { z-index: 5; }
     .mobile-ov.logo { z-index: 6; }
-    .mobile-ov iframe, .mobile-ov img { width: 100%; height: 100%; border: 0; display: block; }
+
+    .mobile-ov iframe,
+    .mobile-ov img {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
     .mobile-ov img { object-fit: contain; }
-    .top-bar { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 9990; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
-    .top-left, .top-right { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
-    .menu-btn { width: 40px; height: 38px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.25); background: rgba(17,22,31,0.92); color: #fff; font-size: 1.1rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .cam-btn { border-radius: 8px; border: 1px solid #2e3b52; background: #1f293b; padding: 8px 11px; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; cursor: pointer; color: #fff; }
+
+    .top-bar {
+      position: fixed;
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      left: calc(8px + env(safe-area-inset-left, 0px));
+      right: calc(8px + env(safe-area-inset-right, 0px));
+      z-index: 9990;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .top-left, .top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .menu-btn {
+      width: 40px;
+      height: 38px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(17, 22, 31, 0.92);
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .cam-btn {
+      border-radius: 8px;
+      border: 1px solid #2e3b52;
+      background: #1f293b;
+      padding: 8px 11px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+      color: #fff;
+      touch-action: manipulation;
+    }
+
     .cam-btn.mic.on { background: #2f81f7; border-color: #58a6ff; }
     .cam-btn.mic.off { background: #484f58; border-color: #8b949e; }
     .cam-btn.go { background: #2ea043; border-color: #46c15b; }
     .cam-btn.stop { background: #da3633; border-color: #ff7b72; }
     .cam-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .status-chip { font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: rgba(17,22,31,0.9); color: #c9d1d9; border: 1px solid rgba(255,255,255,0.14); }
-    .status-chip.live { background: rgba(218,54,51,0.92); color: #fff; }
-    .drawer { position: fixed; top: 56px; left: 10px; z-index: 9999; width: 270px; max-width: calc(100vw - 20px); background: #11161f; border: 1px solid rgba(255,255,255,0.22); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 9px; box-shadow: 0 14px 32px rgba(0,0,0,0.75); }
+
+    .status-chip {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(17, 22, 31, 0.9);
+      color: #c9d1d9;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .status-chip.live { background: rgba(218, 54, 51, 0.92); color: #fff; }
+
+    .drawer {
+      position: fixed;
+      top: calc(54px + env(safe-area-inset-top, 0px));
+      left: calc(8px + env(safe-area-inset-left, 0px));
+      z-index: 9999;
+      width: 270px;
+      max-width: calc(100vw - 20px);
+      background: #11161f;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.75);
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
     .drawer-field { display: flex; flex-direction: column; gap: 4px; }
     .drawer-field label { font-size: 0.72rem; color: #b4becb; font-weight: 700; }
-    select, input { width: 100%; border-radius: 8px; border: 1px solid #384661; background: #1b2436; color: #fff; padding: 8px 9px; font-size: 0.84rem; font-weight: 600; }
-    .zoom-badge { font-size: 0.75rem; color: #c9d1d9; display: flex; justify-content: space-between; align-items: center; }
+
+    select, input {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #384661;
+      background: #1b2436;
+      color: #fff;
+      padding: 8px 9px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .zoom-badge {
+      font-size: 0.75rem;
+      color: #c9d1d9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -59,17 +194,33 @@
   </div>
 
   <aside id="sideDrawer" class="drawer hidden">
-    <div class="drawer-field"><label for="camNameCustom">Camera Name</label><input id="camNameCustom" type="text" value="Camera 1" /></div>
+    <div class="drawer-field">
+      <label for="camNameCustom">Camera Name</label>
+      <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" />
+    </div>
     <div class="drawer-field">
       <label for="lensSelect">Front / Back</label>
-      <select id="lensSelect"><option value="environment">Back Cam (1x)</option><option value="user">Front Cam</option></select>
+      <select id="lensSelect">
+        <option value="environment">Back Cam (1x)</option>
+        <option value="user">Front Cam</option>
+      </select>
     </div>
-    <div class="drawer-field"><label for="deviceSelect">Camera Lens</label><select id="deviceSelect"><option value="">Default 1x Lens</option></select></div>
+    <div class="drawer-field">
+      <label for="deviceSelect">Camera Lens</label>
+      <select id="deviceSelect"><option value="">Default 1x Lens</option></select>
+    </div>
     <div class="drawer-field">
       <label for="resSelect">Resolution</label>
-      <select id="resSelect"><option value="1080p" selected>1080p</option><option value="720p">720p</option><option value="auto">Auto</option></select>
+      <select id="resSelect">
+        <option value="1080p" selected>1080p</option>
+        <option value="720p">720p</option>
+        <option value="auto">Auto</option>
+      </select>
     </div>
-    <div class="zoom-badge"><span>Pinch Zoom / Double-Tap Reset</span><span id="zoomReadout">1.0x</span></div>
+    <div class="zoom-badge">
+      <span>Pinch Zoom / Double-Tap Reset</span>
+      <span id="zoomReadout">1.0x</span>
+    </div>
     <button id="resetZoomBtn" type="button" class="cam-btn">Reset Zoom (1x)</button>
   </aside>
 
@@ -90,6 +241,7 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
+
     const camId = localStorage.getItem("cs_cam_id") || ("cam_" + Math.random().toString(36).slice(2, 7));
     localStorage.setItem("cs_cam_id", camId);
 
@@ -112,9 +264,15 @@
     const zoomReadout = document.getElementById("zoomReadout");
     const resetZoomBtn = document.getElementById("resetZoomBtn");
 
-    let localStream = null, isStreaming = false, micEnabled = true;
-    let pinchScale = 1, startPinchScale = 1, startDist = 0, lastTapTime = 0;
-    let hardwareZoomTimer = null, orientationTimer = null;
+    let localStream = null;
+    let isStreaming = false;
+    let micEnabled = true;
+    let pinchScale = 1;
+    let startPinchScale = 1;
+    let startDist = 0;
+    let lastTapTime = 0;
+    let hardwareZoomTimer = null;
+    let orientationTimer = null;
     const senders = {};
 
     const savedName = localStorage.getItem("cs_cam_name");
@@ -129,7 +287,10 @@
       return { left, top, width, height };
     }
 
-    menuToggleBtn.addEventListener("click", (e) => { e.stopPropagation(); sideDrawer.classList.toggle("hidden"); });
+    menuToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      sideDrawer.classList.toggle("hidden");
+    });
 
     function setZoom(nextScale) {
       pinchScale = Math.max(0.65, Math.min(3, Number(nextScale.toFixed(2))));
@@ -153,16 +314,20 @@
       }, 90);
     }
 
-    function touchDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+    function touchDist(t) {
+      return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    }
 
     stageEl.addEventListener("touchstart", (e) => {
       if (!sideDrawer.classList.contains("hidden") && e.touches.length === 1) sideDrawer.classList.add("hidden");
       if (e.touches.length === 2) { startDist = touchDist(e.touches); startPinchScale = pinchScale; }
       else if (e.touches.length === 1) { const now = Date.now(); if (now - lastTapTime < 280) setZoom(1); lastTapTime = now; }
     }, { passive: true });
+
     stageEl.addEventListener("touchmove", (e) => {
       if (e.touches.length === 2 && startDist > 0) { if (e.cancelable) e.preventDefault(); setZoom(startPinchScale * (touchDist(e.touches) / startDist)); }
     }, { passive: false });
+
     stageEl.addEventListener("touchend", (e) => { if (e.touches.length < 2) startDist = 0; });
     resetZoomBtn.addEventListener("click", () => setZoom(1));
 
@@ -170,9 +335,14 @@
     function applyMicState() {
       if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
       micToggleBtn.textContent = micEnabled ? "Mic On" : "Mic Off";
-      micToggleBtn.classList.toggle("on", micEnabled); micToggleBtn.classList.toggle("off", !micEnabled);
+      micToggleBtn.classList.toggle("on", micEnabled);
+      micToggleBtn.classList.toggle("off", !micEnabled);
     }
-    micToggleBtn.addEventListener("click", async () => { micEnabled = !micEnabled; applyMicState(); if (isStreaming) await update(camRef, { micEnabled, updatedAt: Date.now() }); });
+    micToggleBtn.addEventListener("click", async () => {
+      micEnabled = !micEnabled;
+      applyMicState();
+      if (isStreaming) await update(camRef, { micEnabled, updatedAt: Date.now() });
+    });
 
     function getDeviceRotation() {
       const deg = screen.orientation?.angle ?? window.orientation ?? 0;
@@ -191,7 +361,10 @@
       await update(camRef, { ...getOrientationPayload(), updatedAt: Date.now() }).catch(() => {});
     }
 
-    function scheduleOrientationSync() { clearTimeout(orientationTimer); orientationTimer = setTimeout(syncOrientationNow, 120); }
+    function scheduleOrientationSync() {
+      clearTimeout(orientationTimer);
+      orientationTimer = setTimeout(syncOrientationNow, 120);
+    }
 
     async function populateCameraDevices() {
       if (!navigator.mediaDevices?.enumerateDevices) return;
@@ -199,13 +372,20 @@
         const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
         const prev = deviceSelect.value;
         deviceSelect.innerHTML = `<option value="">Default 1x Lens</option>`;
-        cams.forEach((c, i) => { const o = document.createElement("option"); o.value = c.deviceId; o.textContent = c.label || `Camera ${i + 1}`; deviceSelect.appendChild(o); });
+        cams.forEach((c, i) => {
+          const o = document.createElement("option");
+          o.value = c.deviceId;
+          o.textContent = c.label || `Camera ${i + 1}`;
+          deviceSelect.appendChild(o);
+        });
         if (prev && cams.some((c) => c.deviceId === prev)) deviceSelect.value = prev;
       } catch (_) {}
     }
 
     function buildVideoConstraints() {
-      const constraints = deviceSelect.value ? { deviceId: { exact: deviceSelect.value } } : { facingMode: lensSelect.value || "environment" };
+      const constraints = deviceSelect.value
+        ? { deviceId: { exact: deviceSelect.value } }
+        : { facingMode: lensSelect.value || "environment" };
       if (resSelect.value === "1080p") { constraints.width = { ideal: 1920 }; constraints.height = { ideal: 1080 }; }
       else if (resSelect.value === "720p") { constraints.width = { ideal: 1280 }; constraints.height = { ideal: 720 }; }
       return constraints;
@@ -227,11 +407,20 @@
       localStream = await navigator.mediaDevices.getUserMedia({ video: buildVideoConstraints(), audio: true });
       await populateCameraDevices();
       videoEl.srcObject = localStream;
-      applyMicState(); applyHardwareZoom();
-      const camName = getSelectedCamName(); localStorage.setItem("cs_cam_name", camName);
-      isStreaming = true; goLiveBtn.disabled = true; stopBtn.disabled = false;
-      statusChip.textContent = `LIVE • ${camName}`; statusChip.classList.add("live");
-      await set(camRef, { id: camId, name: camName, facingMode: lensSelect.value || "environment", resolution: resSelect.value, micEnabled, isLive: true, ...getOrientationPayload(), updatedAt: Date.now() });
+      setZoom(1);
+      applyMicState();
+      applyHardwareZoom();
+      const camName = getSelectedCamName();
+      localStorage.setItem("cs_cam_name", camName);
+      isStreaming = true;
+      goLiveBtn.disabled = true;
+      stopBtn.disabled = false;
+      statusChip.textContent = `LIVE • ${camName}`;
+      statusChip.classList.add("live");
+      await set(camRef, {
+        id: camId, name: camName, facingMode: lensSelect.value || "environment",
+        resolution: resSelect.value, micEnabled, isLive: true, ...getOrientationPayload(), updatedAt: Date.now()
+      });
       listenForViewers();
     }
 
@@ -246,7 +435,8 @@
         const vPath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
         pc.onicecandidate = (ev) => { if (ev.candidate) push(ref(db, `${vPath}/senderCandidates`), ev.candidate.toJSON()).catch(() => {}); };
         await pc.setRemoteDescription(new RTCSessionDescription(vData.offer));
-        const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
         await update(ref(db, vPath), { answer: { type: answer.type, sdp: answer.sdp } });
         while (queue.length) { const c = queue.shift(); try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {} }
         onChildAdded(ref(db, `${vPath}/viewerCandidates`), async (cSnap) => {
@@ -260,8 +450,11 @@
       isStreaming = false;
       Object.values(senders).forEach((s) => s.pc.close());
       if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
-      videoEl.srcObject = null; goLiveBtn.disabled = false; stopBtn.disabled = true;
-      statusChip.textContent = "STANDBY"; statusChip.classList.remove("live");
+      videoEl.srcObject = null;
+      goLiveBtn.disabled = false;
+      stopBtn.disabled = true;
+      statusChip.textContent = "STANDBY";
+      statusChip.classList.remove("live");
       await update(camRef, { isLive: false, updatedAt: Date.now() });
       await remove(ref(db, `camerastream/rtc/${camId}`)).catch(() => {});
     }
@@ -277,12 +470,16 @@
     screen.orientation?.addEventListener?.("change", scheduleOrientationSync);
 
     camNameCustom.addEventListener("input", async () => {
-      const nm = getSelectedCamName(); localStorage.setItem("cs_cam_name", nm);
+      const nm = getSelectedCamName();
+      localStorage.setItem("cs_cam_name", nm);
       if (isStreaming) { await update(camRef, { name: nm, updatedAt: Date.now() }); statusChip.textContent = `LIVE • ${nm}`; }
     });
 
     onValue(progRef, (snap) => { const p = snap.val(); if (p) applySavedOverlays(p); });
-    onValue(camRef, (snap) => { const c = snap.val(); if (c && typeof c.micEnabled === "boolean" && micEnabled !== c.micEnabled) { micEnabled = c.micEnabled; applyMicState(); } });
+    onValue(camRef, (snap) => {
+      const c = snap.val();
+      if (c && typeof c.micEnabled === "boolean" && micEnabled !== c.micEnabled) { micEnabled = c.micEnabled; applyMicState(); }
+    });
     populateCameraDevices();
   </script>
 </body>

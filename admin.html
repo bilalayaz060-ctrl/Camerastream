@@ -196,12 +196,13 @@
     const camsRef = ref(db, "camerastream/cameras");
     const viewerId = "studio_" + Math.random().toString(36).slice(2, 7);
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-    const peerMap = {}, recorders = {};
+    const peerMap = {}, recorders = {}, camCardEls = {};
 
     let camsData = {}, currentSource = "", activeCamId = "", activeMicCamId = "", currentBanner = "MONITOR";
     let webOverlayUrl = "", logoOverlaySrc = "", replaySrcUrl = "", isEditingLayers = true;
     let camRotation = 0, pendingDeleteCam = null, lastLocalOverlaySaveAt = 0;
     let rects = { web: { left: 14, top: 76, width: 72, height: 11 }, logo: { left: 78, top: 6, width: 18, height: 18 } };
+    const dirtyUrlInputs = new Set();
 
     function clampBox(box, fallback) {
       const b = box || fallback;
@@ -354,6 +355,8 @@
     async function removeCameraFromStudio(camId) {
       if (recorders[camId]?.recorder.state === "recording") try { recorders[camId].recorder.stop(); } catch (_) {}
       delete recorders[camId]; if (peerMap[camId]?.pc) try { peerMap[camId].pc.close(); } catch (_) {} delete peerMap[camId];
+      dirtyUrlInputs.delete(camId);
+      if (camCardEls[camId]) { camCardEls[camId].remove(); delete camCardEls[camId]; }
       await remove(ref(db, `camerastream/cameras/${camId}`)).catch(() => {}); await remove(ref(db, `camerastream/rtc/${camId}`)).catch(() => {});
       if (activeCamId === camId) { activeCamId = ""; currentSource = ""; await update(progRef, { activeCamId: "", source: "", updatedAt: Date.now() }).catch(() => {}); }
       delete camsData[camId]; renderLiveCameras(); syncProgramMonitor();
@@ -362,7 +365,7 @@
     document.getElementById("deleteWithSaveBtn").addEventListener("click", async () => { if (!pendingDeleteCam) return; const { camId, title } = pendingDeleteCam; closeDeleteModal(); const ex = recorders[camId]; if (ex?.chunks?.length) downloadBlob(ex.chunks, ex.recorder?.mimeType, title); await removeCameraFromStudio(camId); });
 
     async function attachCameraStream(camId, videoEl, statusEl) {
-      if (peerMap[camId]?.stream) { videoEl.srcObject = peerMap[camId].stream; videoEl.play().catch(() => {}); return; }
+      if (peerMap[camId]?.stream) { if (videoEl.srcObject !== peerMap[camId].stream) { videoEl.srcObject = peerMap[camId].stream; videoEl.play().catch(() => {}); } return; }
       const pc = new RTCPeerConnection(rtcConfig), remoteStream = new MediaStream(), entry = { pc, stream: remoteStream, queue: [] };
       peerMap[camId] = entry; videoEl.srcObject = remoteStream;
       pc.ontrack = (ev) => { ev.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t)); videoEl.srcObject = remoteStream; videoEl.play().catch(() => {}); syncProgramMonitor(); };
@@ -397,56 +400,110 @@
 
       if (currentSource.toLowerCase() === "replay" && replaySrcUrl) { pgmVideo.srcObject = null; if (pgmVideo.src !== replaySrcUrl) pgmVideo.src = replaySrcUrl; pgmVideo.muted = false; pgmVideo.play().catch(() => {}); return; }
       pgmVideo.removeAttribute("src");
-      if (matchedCam && peerMap[matchedCam.id]?.stream) { pgmVideo.srcObject = peerMap[matchedCam.id].stream; pgmVideo.muted = !(micCam && micCam.id === matchedCam.id); pgmVideo.play().catch(() => {}); }
+      if (matchedCam && peerMap[matchedCam.id]?.stream) { if (pgmVideo.srcObject !== peerMap[matchedCam.id].stream) pgmVideo.srcObject = peerMap[matchedCam.id].stream; pgmVideo.muted = !(micCam && micCam.id === matchedCam.id); pgmVideo.play().catch(() => {}); }
       else pgmVideo.srcObject = null;
+    }
+
+    function updateCamCardHighlight() {
+      const liveCams = getActiveLiveCameras();
+      const activeCam = findSelectedLiveCam(liveCams);
+      Object.entries(camCardEls).forEach(([id, card]) => {
+        card.classList.toggle("active-pgm", Boolean(activeCam && activeCam.id === id));
+      });
     }
 
     function renderLiveCameras() {
       const grid = document.getElementById("multiCamGrid"), liveCams = getActiveLiveCameras();
       document.getElementById("dbStatus").textContent = `Live Cams: ${liveCams.length}`;
-      grid.innerHTML = "";
-      if (!liveCams.length) { grid.innerHTML = `<p class="muted" style="grid-column:1/-1;">No live cameras yet.</p>`; return; }
+      const liveIds = new Set(liveCams.map((c) => c.id));
+
+      Object.keys(camCardEls).forEach((id) => {
+        if (!liveIds.has(id)) {
+          camCardEls[id].remove();
+          delete camCardEls[id];
+        }
+      });
+
+      if (!liveCams.length) {
+        grid.innerHTML = `<p class="muted" style="grid-column:1/-1;">No live cameras yet.</p>`;
+        return;
+      }
+      const emptyMsg = grid.querySelector("p.muted");
+      if (emptyMsg) emptyMsg.remove();
+
       const activeCam = findSelectedLiveCam(liveCams);
 
       liveCams.forEach((cam) => {
-        const title = cam.name || cam.id, card = document.createElement("div");
-        card.className = "cam-slot" + (activeCam?.id === cam.id ? " active-pgm" : "");
+        const title = cam.name || cam.id;
+        let card = camCardEls[cam.id];
+        if (!card) {
+          card = document.createElement("div");
+          card.className = "cam-slot";
+          card.innerHTML = `
+            <div class="row" style="justify-content:space-between;"><strong class="c-title"></strong><div class="row" style="gap:6px;"><span class="live-dot cam-rtc">LIVE</span><button type="button" class="sm s-mic">Mic Off</button><button type="button" class="cut sm s-del">Delete</button></div></div>
+            <div class="slot-stage"><video autoplay playsinline muted></video></div>
+            <div class="field"><label>Overlay URL</label><input type="url" class="s-url" inputmode="url" autocomplete="off" /></div>
+            <div class="row"><button type="button" class="go sm s-save-ov">Save Overlay</button><button type="button" class="primary sm s-apply">Show on PGM</button><button type="button" class="warn sm s-rec">Record &amp; Save</button></div>`;
+
+          const urlInp = card.querySelector(".s-url");
+          urlInp.addEventListener("focus", () => dirtyUrlInputs.add(cam.id));
+          urlInp.addEventListener("input", () => dirtyUrlInputs.add(cam.id));
+          urlInp.addEventListener("blur", () => {
+            if (urlInp.value.trim() === (camsData[cam.id]?.webOverlayUrl || "").trim()) dirtyUrlInputs.delete(cam.id);
+          });
+
+          card.querySelector(".s-mic").addEventListener("click", () => selectCameraMic(cam.id));
+          card.querySelector(".s-save-ov").addEventListener("click", async (e) => {
+            const btn = e.currentTarget, url = urlInp.value.trim(), box = clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
+            lastLocalOverlaySaveAt = Date.now();
+            dirtyUrlInputs.delete(cam.id);
+            await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url, overlayBox: box });
+            if (activeCamId === cam.id) { webOverlayUrl = url; await update(progRef, { overlayUrl: url, overlayBox: box, updatedAt: Date.now() }); syncProgramMonitor(); }
+            btn.textContent = "Saved!"; setTimeout(() => { btn.textContent = "Save Overlay"; }, 1100);
+          });
+          card.querySelector(".s-apply").addEventListener("click", async () => {
+            const curCam = camsData[cam.id] || cam;
+            const url = urlInp.value.trim() || (curCam.webOverlayUrl || "").trim();
+            const box = curCam.overlayBox ? clampBox(curCam.overlayBox, rects.web) : clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
+            activeCamId = cam.id; currentSource = curCam.name || cam.id; document.getElementById("pgmSourceInp").value = currentSource; webOverlayUrl = url; rects.web = box;
+            camRotation = ((Number(curCam.rotation) % 360) + 360) % 360;
+            dirtyUrlInputs.delete(cam.id);
+            await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url, overlayBox: box });
+            await update(progRef, { activeCamId: cam.id, source: currentSource, overlayUrl: url, overlayBox: box, logoSrc: logoOverlaySrc, logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }), rotation: camRotation, updatedAt: Date.now() });
+            updateCamCardHighlight(); syncProgramMonitor();
+          });
+          card.querySelector(".s-rec").addEventListener("click", (e) => toggleCamRecording(cam.id, (camsData[cam.id]?.name || cam.id), e.currentTarget));
+          card.querySelector(".s-del").addEventListener("click", () => openDeleteModal(cam.id, (camsData[cam.id]?.name || cam.id)));
+
+          camCardEls[cam.id] = card;
+          grid.appendChild(card);
+        }
+
+        card.classList.toggle("active-pgm", activeCam?.id === cam.id);
+        card.querySelector(".c-title").textContent = title;
+
         const isRec = Boolean(recorders[cam.id]?.recorder.state === "recording");
+        const recBtn = card.querySelector(".s-rec");
+        recBtn.textContent = isRec ? "Stop & Download" : "Record & Save";
+
         const isMicOn = cam.micEnabled !== false && (!activeMicCamId || activeMicCamId === cam.id);
-        card.innerHTML = `
-          <div class="row" style="justify-content:space-between;"><strong>${esc(title)}</strong><div class="row" style="gap:6px;"><span class="live-dot cam-rtc">LIVE</span><button class="sm s-mic ${isMicOn ? "mic-on" : "mic-off"}">${isMicOn ? "Mic On" : "Mic Off"}</button><button class="cut sm s-del">Delete</button></div></div>
-          <div class="slot-stage"><video autoplay playsinline muted></video></div>
-          <div class="field"><label>Overlay URL</label><input type="url" class="s-url" value="${esc(cam.webOverlayUrl || "")}" /></div>
-          <div class="row"><button class="go sm s-save-ov">Save Overlay</button><button class="primary sm s-apply">Show on PGM</button><button class="warn sm s-rec">${isRec ? "Stop & Download" : "Record & Save"}</button></div>`;
+        const micBtn = card.querySelector(".s-mic");
+        micBtn.textContent = isMicOn ? "Mic On" : "Mic Off";
+        micBtn.className = `sm s-mic ${isMicOn ? "mic-on" : "mic-off"}`;
+
+        const urlInp = card.querySelector(".s-url");
+        if (document.activeElement !== urlInp && !dirtyUrlInputs.has(cam.id)) {
+          const nextVal = cam.webOverlayUrl || "";
+          if (urlInp.value !== nextVal) urlInp.value = nextVal;
+        }
+
         const vid = card.querySelector("video");
         applyNativeVideo(vid);
         if (auth.currentUser) attachCameraStream(cam.id, vid, card.querySelector(".cam-rtc"));
-
-        card.querySelector(".s-mic").addEventListener("click", () => selectCameraMic(cam.id));
-        card.querySelector(".s-save-ov").addEventListener("click", async (e) => {
-          const btn = e.currentTarget, url = card.querySelector(".s-url").value.trim(), box = clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
-          lastLocalOverlaySaveAt = Date.now();
-          await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url, overlayBox: box });
-          if (activeCamId === cam.id) { webOverlayUrl = url; await update(progRef, { overlayUrl: url, overlayBox: box, updatedAt: Date.now() }); syncProgramMonitor(); }
-          btn.textContent = "Saved!"; setTimeout(() => { btn.textContent = "Save Overlay"; }, 1100);
-        });
-        card.querySelector(".s-apply").addEventListener("click", async () => {
-          const url = card.querySelector(".s-url").value.trim() || (cam.webOverlayUrl || "").trim();
-          const box = cam.overlayBox ? clampBox(cam.overlayBox, rects.web) : clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
-          activeCamId = cam.id; currentSource = title; document.getElementById("pgmSourceInp").value = title; webOverlayUrl = url; rects.web = box;
-          camRotation = ((Number(cam.rotation) % 360) + 360) % 360;
-          await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url, overlayBox: box });
-          await update(progRef, { activeCamId: cam.id, source: title, overlayUrl: url, overlayBox: box, logoSrc: logoOverlaySrc, logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }), rotation: camRotation, updatedAt: Date.now() });
-          renderLiveCameras(); syncProgramMonitor();
-        });
-        card.querySelector(".s-rec").addEventListener("click", (e) => toggleCamRecording(cam.id, title, e.currentTarget));
-        card.querySelector(".s-del").addEventListener("click", () => openDeleteModal(cam.id, title));
-        grid.appendChild(card);
       });
     }
 
-    function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
-    window.addEventListener("resize", () => { syncProgramMonitor(); renderLiveCameras(); });
+    window.addEventListener("resize", () => { syncProgramMonitor(); });
 
     onValue(camsRef, (snap) => {
       camsData = snap.val() || {}; const liveCams = getActiveLiveCameras();
@@ -474,7 +531,7 @@
       }
       if (document.activeElement !== document.getElementById("pgmSourceInp")) document.getElementById("pgmSourceInp").value = currentSource;
       if (document.activeElement !== document.getElementById("pgmBannerInp")) document.getElementById("pgmBannerInp").value = currentBanner;
-      renderLiveCameras(); syncProgramMonitor();
+      updateCamCardHighlight(); syncProgramMonitor();
     });
   </script>
 </body>
