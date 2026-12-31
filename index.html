@@ -28,20 +28,26 @@
       z-index: 1;
     }
 
+    .broadcast-frame {
+      position: relative;
+      width: min(100vw, calc(100dvh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     video#camVideo {
       position: relative;
-      width: 100vw;
-      height: 100dvh;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
       display: block;
       transform-origin: center center;
-      transition: transform 0.1s ease;
+      transition: transform 0.12s ease;
       z-index: 1;
-    }
-
-    video#camVideo.rotated-sideways {
-      width: 100dvh;
-      height: 100vw;
     }
 
     .mobile-ov {
@@ -207,21 +213,23 @@
 </head>
 <body>
   <div id="stage" class="stage">
-    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="broadcast-frame">
+      <video id="camVideo" autoplay playsinline muted></video>
 
-    <div id="mWebOv" class="mobile-ov web hidden">
-      <iframe id="mWebFrame"></iframe>
-    </div>
+      <div id="mWebOv" class="mobile-ov web hidden">
+        <iframe id="mWebFrame"></iframe>
+      </div>
 
-    <div id="mLogoOv" class="mobile-ov logo hidden">
-      <img id="mLogoImg" alt="Logo" />
+      <div id="mLogoOv" class="mobile-ov logo hidden">
+        <img id="mLogoImg" alt="Logo" />
+      </div>
     </div>
   </div>
 
   <div class="top-bar">
     <div class="top-left">
       <button id="menuToggleBtn" type="button" class="menu-btn" aria-label="Menu">☰</button>
-      <span id="statusChip" class="status-chip">STANDBY</span>
+      <span id="statusChip" class="status-chip">AUTO STANDBY</span>
     </div>
 
     <div class="top-right">
@@ -240,7 +248,7 @@
     <div class="drawer-field">
       <label for="lensSelect">Front / Back</label>
       <select id="lensSelect">
-        <option value="environment">Back Cam</option>
+        <option value="environment">Back Cam (Auto)</option>
         <option value="user">Front Cam</option>
       </select>
     </div>
@@ -248,16 +256,16 @@
     <div class="drawer-field">
       <label for="deviceSelect">Camera Lens</label>
       <select id="deviceSelect">
-        <option value="">Auto Lens</option>
+        <option value="">Auto Best Lens</option>
       </select>
     </div>
 
     <div class="drawer-field">
       <label for="resSelect">Resolution</label>
       <select id="resSelect">
-        <option value="auto">Auto Res</option>
-        <option value="1080p">1080p</option>
+        <option value="1080p" selected>1080p Broadcast</option>
         <option value="720p">720p</option>
+        <option value="auto">Auto Res</option>
       </select>
     </div>
 
@@ -320,16 +328,18 @@
 
     let localStream = null;
     let isStreaming = false;
-    let rotationAngle = 0;
+    let rotationAngle = Number(localStorage.getItem("cs_rot") || 0) || 0;
     let micEnabled = true;
     const senders = {};
+
+    const savedName = localStorage.getItem("cs_cam_name");
+    if (savedName) camNameCustom.value = savedName;
 
     menuToggleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       sideDrawer.classList.toggle("hidden");
     });
 
-    // Tapping on camera video closes the menu; tapping inside the drawer keeps it open
     videoEl.addEventListener("click", () => {
       if (!sideDrawer.classList.contains("hidden")) {
         sideDrawer.classList.add("hidden");
@@ -360,15 +370,20 @@
       }
     });
 
+    function detectScreenOrientationAngle() {
+      const angle = screen.orientation?.angle ?? window.orientation ?? 0;
+      return ((Number(angle) % 360) + 360) % 360;
+    }
+
     function applyVideoLayout() {
       const deg = ((rotationAngle % 360) + 360) % 360;
       rotationAngle = deg;
+      localStorage.setItem("cs_rot", String(deg));
       const userScale = Number(scaleSelect.value || 1) || 1;
-      const isSideways = deg === 90 || deg === 270;
+      const sideScale = (deg === 90 || deg === 270) ? 1.78 : 1;
 
-      videoEl.classList.toggle("rotated-sideways", isSideways);
       videoEl.style.objectFit = "cover";
-      videoEl.style.transform = `rotate(${deg}deg) scale(${userScale})`;
+      videoEl.style.transform = `rotate(${deg}deg) scale(${(userScale * sideScale).toFixed(3)})`;
       return deg;
     }
 
@@ -387,13 +402,18 @@
       } catch (_) {}
     }
 
+    function pickBestRearLens(cams) {
+      const preferred = cams.find((c) => /back|rear|environment|0/i.test(c.label) && !/ultra|wide 0\.5|macro|tele/i.test(c.label));
+      return preferred || cams[0] || null;
+    }
+
     async function populateCameraDevices() {
       if (!navigator.mediaDevices?.enumerateDevices) return;
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const cams = devices.filter((d) => d.kind === "videoinput");
         const prevVal = deviceSelect.value;
-        deviceSelect.innerHTML = `<option value="">Auto Lens</option>`;
+        deviceSelect.innerHTML = `<option value="">Auto Best Lens</option>`;
         cams.forEach((c, idx) => {
           const opt = document.createElement("option");
           opt.value = c.deviceId;
@@ -402,6 +422,9 @@
         });
         if (prevVal && cams.some((c) => c.deviceId === prevVal)) {
           deviceSelect.value = prevVal;
+        } else if (lensSelect.value === "environment" && cams.length) {
+          const best = pickBestRearLens(cams);
+          if (best) deviceSelect.value = best.deviceId;
         }
       } catch (_) {}
     }
@@ -428,9 +451,25 @@
       }
     });
 
+    async function syncAutoOrientation() {
+      const orientAngle = detectScreenOrientationAngle();
+      if (orientAngle !== rotationAngle) {
+        rotationAngle = orientAngle;
+        const deg = applyVideoLayout();
+        if (isStreaming) {
+          await update(camRef, { rotation: deg, updatedAt: Date.now() }).catch(() => {});
+        }
+      } else {
+        applyVideoLayout();
+      }
+    }
+
     window.addEventListener("resize", applyVideoLayout);
     window.addEventListener("orientationchange", () => {
-      setTimeout(applyVideoLayout, 120);
+      setTimeout(syncAutoOrientation, 140);
+    });
+    navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+      populateCameraDevices();
     });
 
     function buildVideoConstraints() {
@@ -438,7 +477,7 @@
       const res = resSelect.value;
       const chosenId = deviceSelect.value;
       const constraints = chosenId
-        ? { deviceId: { exact: chosenId } }
+        ? { deviceId: { ideal: chosenId }, facingMode }
         : { facingMode };
 
       if (res === "1080p") {
@@ -457,11 +496,11 @@
       const mLogoOv = document.getElementById("mLogoOv");
       const mLogoImg = document.getElementById("mLogoImg");
 
-      const wBox = prog?.overlayBox || { left: 0, top: 66, width: 100, height: 34 };
-      mWebOv.style.left = `${wBox.left ?? 0}%`;
-      mWebOv.style.top = `${wBox.top ?? 66}%`;
-      mWebOv.style.width = `${wBox.width ?? 100}%`;
-      mWebOv.style.height = `${wBox.height ?? 34}%`;
+      const wBox = prog?.overlayBox || { left: 14, top: 76, width: 72, height: 11 };
+      mWebOv.style.left = `${wBox.left ?? 14}%`;
+      mWebOv.style.top = `${wBox.top ?? 76}%`;
+      mWebOv.style.width = `${wBox.width ?? 72}%`;
+      mWebOv.style.height = `${wBox.height ?? 11}%`;
 
       if (prog?.overlayUrl) {
         if (mWebFrame.src !== prog.overlayUrl) mWebFrame.src = prog.overlayUrl;
@@ -492,10 +531,18 @@
       }
       const facingMode = lensSelect.value || "environment";
 
-      localStream = await navigator.mediaDevices.getUserMedia({
-        video: buildVideoConstraints(),
-        audio: true
-      });
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: buildVideoConstraints(),
+          audio: true
+        });
+      } catch (_) {
+        deviceSelect.value = "";
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode },
+          audio: true
+        });
+      }
       await populateCameraDevices();
 
       videoEl.srcObject = localStream;
@@ -505,12 +552,14 @@
       }
 
       const camName = getSelectedCamName();
+      localStorage.setItem("cs_cam_name", camName);
       isStreaming = true;
       goLiveBtn.disabled = true;
       stopBtn.disabled = false;
       statusChip.textContent = `LIVE • ${camName}`;
       statusChip.classList.add("live");
 
+      const deg = applyVideoLayout();
       await set(camRef, {
         id: camId,
         name: camName,
@@ -518,7 +567,7 @@
         resolution: resSelect.value,
         micEnabled,
         isLive: true,
-        rotation: applyVideoLayout(),
+        rotation: deg,
         updatedAt: Date.now()
       });
 
@@ -581,7 +630,7 @@
       videoEl.srcObject = null;
       goLiveBtn.disabled = false;
       stopBtn.disabled = true;
-      statusChip.textContent = "STANDBY";
+      statusChip.textContent = "AUTO STANDBY";
       statusChip.classList.remove("live");
 
       await update(camRef, { isLive: false, updatedAt: Date.now() });
@@ -611,8 +660,9 @@
     });
 
     camNameCustom.addEventListener("input", async () => {
+      const nm = getSelectedCamName();
+      localStorage.setItem("cs_cam_name", nm);
       if (isStreaming) {
-        const nm = getSelectedCamName();
         await update(camRef, { name: nm, updatedAt: Date.now() });
         statusChip.textContent = `LIVE • ${nm}`;
       }

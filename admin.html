@@ -110,13 +110,15 @@
     }
 
     .pgm-monitor video {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
       pointer-events: none;
       transform-origin: center center;
-      transition: transform 0.15s ease;
+      transition: transform 0.16s ease;
     }
 
     .pgm-hud-top {
@@ -265,6 +267,7 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      transform-origin: center center;
     }
 
     .replay-box {
@@ -323,6 +326,7 @@
     .field label { font-size: 0.73rem; color: var(--muted); font-weight: 600; }
     .muted { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
     .live-dot { color: #3fb950; font-size: 0.74rem; font-weight: 700; }
+    .sync-ok { color: #3fb950; font-size: 0.75rem; font-weight: 700; }
 
     input, select, button {
       border-radius: 8px;
@@ -413,17 +417,19 @@
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span id="rotLabel" class="muted">Screen Angle: 0° (Full Screen)</span>
+          <span id="rotLabel" class="muted">Auto Rotation: 0°</span>
           <div class="row">
-            <button id="rotLeftBtn" class="sm">Rotate -90°</button>
-            <button id="rotRightBtn" class="sm">Rotate +90°</button>
-            <button id="rotStraightBtn" class="primary sm">Straighten (0°)</button>
+            <button id="rotAutoBtn" class="go sm">Auto Follow Cam</button>
+            <button id="rotLeftBtn" class="sm">-90°</button>
+            <button id="rotRightBtn" class="sm">+90°</button>
+            <button id="rotStraightBtn" class="primary sm">0°</button>
           </div>
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span id="ovModeHint" class="muted">Drag top handle down to shrink/slim overlay without cutting it.</span>
+          <span id="ovModeHint" class="muted">Drag overlay &amp; click Save &amp; Sync to lock permanently.</span>
           <div class="row">
+            <span id="overlaySyncBadge" class="sync-ok hidden">Saved</span>
             <button id="slimOverlayBtn" class="sm">Make Slim</button>
             <button id="snapBottomFullBtn" class="sm">Bottom Edge</button>
             <button id="editLayersBtn" class="sm hidden">Edit Overlays</button>
@@ -551,12 +557,21 @@
     let replaySrcUrl = "";
     let isEditingLayers = true;
     let screenRotation = 0;
+    let autoFollowRotation = true;
     let pendingDeleteCam = null;
+    let lastLocalOverlaySaveAt = 0;
 
     let rects = {
       web: { left: 14, top: 76, width: 72, height: 11 },
       logo: { left: 78, top: 6, width: 18, height: 18 }
     };
+
+    function flashSavedBadge() {
+      const badge = document.getElementById("overlaySyncBadge");
+      badge.classList.remove("hidden");
+      clearTimeout(flashSavedBadge._t);
+      flashSavedBadge._t = setTimeout(() => badge.classList.add("hidden"), 1800);
+    }
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
       document.getElementById("loginErr").textContent = "";
@@ -605,24 +620,42 @@
     const saveLayersBtn = document.getElementById("saveLayersBtn");
     const ovModeHint = document.getElementById("ovModeHint");
     const rotLabel = document.getElementById("rotLabel");
+    const rotAutoBtn = document.getElementById("rotAutoBtn");
+
+    function getFillScaleForAngle(deg) {
+      return (deg === 90 || deg === 270) ? 1.78 : 1;
+    }
 
     function applyRotationUI() {
       const deg = ((screenRotation % 360) + 360) % 360;
       screenRotation = deg;
-      const fillScale = (deg === 90 || deg === 270) ? 1.56 : 1;
+      const fillScale = getFillScaleForAngle(deg);
       pgmVideo.style.transform = `rotate(${deg}deg) scale(${fillScale})`;
-      rotLabel.textContent = `Screen Angle: ${deg}° (Full Screen)`;
+      rotLabel.textContent = `${autoFollowRotation ? "Auto Rotation" : "Manual Rotation"}: ${deg}°`;
+      rotAutoBtn.classList.toggle("go", autoFollowRotation);
     }
 
-    async function setAndSyncRotation(nextDeg) {
+    async function setAndSyncRotation(nextDeg, followAuto = false) {
+      autoFollowRotation = followAuto;
       screenRotation = ((nextDeg % 360) + 360) % 360;
       applyRotationUI();
-      await update(progRef, { rotation: screenRotation, updatedAt: Date.now() });
+      await update(progRef, {
+        rotation: screenRotation,
+        autoFollowRotation,
+        updatedAt: Date.now()
+      });
     }
 
-    document.getElementById("rotLeftBtn").addEventListener("click", () => setAndSyncRotation(screenRotation - 90));
-    document.getElementById("rotRightBtn").addEventListener("click", () => setAndSyncRotation(screenRotation + 90));
-    document.getElementById("rotStraightBtn").addEventListener("click", () => setAndSyncRotation(0));
+    rotAutoBtn.addEventListener("click", async () => {
+      const liveCams = getActiveLiveCameras();
+      const matched = findSelectedLiveCam(liveCams);
+      const camRot = Number(matched?.rotation ?? 0) || 0;
+      await setAndSyncRotation(camRot, true);
+    });
+
+    document.getElementById("rotLeftBtn").addEventListener("click", () => setAndSyncRotation(screenRotation - 90, false));
+    document.getElementById("rotRightBtn").addEventListener("click", () => setAndSyncRotation(screenRotation + 90, false));
+    document.getElementById("rotStraightBtn").addEventListener("click", () => setAndSyncRotation(0, false));
 
     function setLayersEditMode(editing) {
       isEditingLayers = editing;
@@ -634,8 +667,8 @@
       editLayersBtn.classList.toggle("hidden", editing);
       saveLayersBtn.classList.toggle("hidden", !editing);
       ovModeHint.textContent = editing
-        ? "Drag top handle down to shrink/slim overlay without cutting it."
-        : "Locked: overlay borders hidden. Click Edit Overlays to adjust.";
+        ? "Drag overlay & click Save & Sync to lock permanently."
+        : "Locked & synced. Click Edit Overlays to adjust.";
     }
 
     function getSlimScale(heightPct) {
@@ -681,17 +714,17 @@
     }
 
     function applyCameraOverlayToState(cam) {
-      if (!cam) {
-        webOverlayUrl = "";
-        return;
+      if (!cam) return;
+      if (Date.now() - lastLocalOverlaySaveAt < 2500) return;
+      if (typeof cam.webOverlayUrl === "string" && cam.webOverlayUrl.trim()) {
+        webOverlayUrl = cam.webOverlayUrl.trim();
       }
-      webOverlayUrl = (cam.webOverlayUrl || "").trim();
       if (cam.overlayBox) {
         rects.web = {
-          left: Number(cam.overlayBox.left ?? 14),
-          top: Number(cam.overlayBox.top ?? 76),
-          width: Number(cam.overlayBox.width ?? 72),
-          height: Number(cam.overlayBox.height ?? 11)
+          left: Number(cam.overlayBox.left ?? rects.web.left),
+          top: Number(cam.overlayBox.top ?? rects.web.top),
+          width: Number(cam.overlayBox.width ?? rects.web.width),
+          height: Number(cam.overlayBox.height ?? rects.web.height)
         };
       }
     }
@@ -807,20 +840,24 @@
     document.getElementById("applyLogoBtn").addEventListener("click", async () => {
       const urlVal = document.getElementById("logoUrlInp").value.trim();
       if (urlVal) logoOverlaySrc = urlVal;
+      lastLocalOverlaySaveAt = Date.now();
       setLayersEditMode(true);
       renderLayers();
       await update(progRef, {
         logoSrc: logoOverlaySrc,
-        logoBox: rects.logo,
+        logoBox: { ...rects.logo },
         updatedAt: Date.now()
       });
+      flashSavedBadge();
     });
 
     document.getElementById("clearLogoBtn").addEventListener("click", async () => {
       logoOverlaySrc = "";
       document.getElementById("logoUrlInp").value = "";
+      lastLocalOverlaySaveAt = Date.now();
       renderLayers();
       await update(progRef, { logoSrc: "", updatedAt: Date.now() });
+      flashSavedBadge();
     });
 
     editLayersBtn.addEventListener("click", () => setLayersEditMode(true));
@@ -835,20 +872,25 @@
     });
 
     saveLayersBtn.addEventListener("click", async () => {
-      setLayersEditMode(false);
+      lastLocalOverlaySaveAt = Date.now();
+      const savedWebBox = { ...rects.web };
+      const savedLogoBox = { ...rects.logo };
       const updates = {
         "camerastream/program/overlayUrl": webOverlayUrl,
-        "camerastream/program/overlayBox": rects.web,
+        "camerastream/program/overlayBox": savedWebBox,
         "camerastream/program/logoSrc": logoOverlaySrc,
-        "camerastream/program/logoBox": rects.logo,
+        "camerastream/program/logoBox": savedLogoBox,
         "camerastream/program/rotation": screenRotation,
+        "camerastream/program/autoFollowRotation": autoFollowRotation,
         "camerastream/program/updatedAt": Date.now()
       };
       if (activeCamId && camsData[activeCamId]) {
         updates[`camerastream/cameras/${activeCamId}/webOverlayUrl`] = webOverlayUrl;
-        updates[`camerastream/cameras/${activeCamId}/overlayBox`] = rects.web;
+        updates[`camerastream/cameras/${activeCamId}/overlayBox`] = savedWebBox;
       }
       await update(ref(db), updates);
+      setLayersEditMode(false);
+      flashSavedBadge();
     });
 
     async function pushProgram(overrideSource = null, overrideCamId = null) {
@@ -856,16 +898,17 @@
       const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "MONITOR";
       const cid = overrideCamId !== null ? overrideCamId : activeCamId;
 
-      await set(progRef, {
+      await update(progRef, {
         activeCamId: cid,
         activeMicCamId: activeMicCamId || cid,
         source: src,
         banner: ban,
         overlayUrl: webOverlayUrl,
-        overlayBox: rects.web,
+        overlayBox: { ...rects.web },
         logoSrc: logoOverlaySrc,
-        logoBox: rects.logo,
+        logoBox: { ...rects.logo },
         rotation: screenRotation,
+        autoFollowRotation,
         updatedAt: Date.now()
       });
     }
@@ -908,7 +951,6 @@
     document.getElementById("playReplayPgmBtn").addEventListener("click", async () => {
       activeCamId = "";
       currentSource = "Replay";
-      webOverlayUrl = "";
       document.getElementById("pgmSourceInp").value = "Replay";
       await pushProgram("Replay", "");
       syncProgramMonitor();
@@ -996,9 +1038,8 @@
       if (activeCamId === camId) {
         activeCamId = "";
         currentSource = "";
-        webOverlayUrl = "";
         document.getElementById("pgmSourceInp").value = "";
-        await update(progRef, { activeCamId: "", source: "", overlayUrl: "", updatedAt: Date.now() }).catch(() => {});
+        await update(progRef, { activeCamId: "", source: "", updatedAt: Date.now() }).catch(() => {});
       }
 
       if (activeMicCamId === camId) {
@@ -1144,6 +1185,10 @@
       const micCam = liveCams.find((c) => c.id === activeMicCamId && c.micEnabled !== false);
       micLbl.textContent = micCam ? `Mic: ${micCam.name || micCam.id}` : "Mic: Off";
 
+      if (autoFollowRotation && matchedCam && typeof matchedCam.rotation === "number") {
+        screenRotation = ((Number(matchedCam.rotation) % 360) + 360) % 360;
+      }
+
       const displaySource = currentSource.toLowerCase() === "replay"
         ? "Replay"
         : (matchedCam ? (matchedCam.name || matchedCam.id) : (currentSource || "None"));
@@ -1197,10 +1242,11 @@
 
         const isRec = Boolean(recorders[cam.id] && recorders[cam.id].recorder.state === "recording");
         const isMicOn = cam.micEnabled !== false && (!activeMicCamId || activeMicCamId === cam.id);
+        const camRot = Number(cam.rotation || 0) % 360;
 
         card.innerHTML = `
           <div class="row" style="justify-content: space-between;">
-            <strong>${esc(camTitle)}</strong>
+            <strong>${esc(camTitle)} <span class="muted">(${camRot}°)</span></strong>
             <div class="row" style="gap: 6px;">
               <span class="live-dot cam-rtc">LIVE</span>
               <button class="sm s-mic ${isMicOn ? "mic-on" : "mic-off"}">${isMicOn ? "Mic On" : "Mic Off"}</button>
@@ -1209,7 +1255,7 @@
           </div>
 
           <div class="slot-stage">
-            <video autoplay playsinline muted></video>
+            <video autoplay playsinline muted style="transform: rotate(${camRot}deg) scale(${getFillScaleForAngle(camRot)});"></video>
           </div>
 
           <div class="field">
@@ -1237,6 +1283,7 @@
           const btn = e.currentTarget;
           const url = card.querySelector(".s-url").value.trim();
           const camOverlayBox = { ...rects.web };
+          lastLocalOverlaySaveAt = Date.now();
           await update(ref(db, `camerastream/cameras/${cam.id}`), {
             webOverlayUrl: url,
             overlayBox: camOverlayBox
@@ -1245,7 +1292,7 @@
             webOverlayUrl = url;
             await update(progRef, {
               overlayUrl: webOverlayUrl,
-              overlayBox: rects.web,
+              overlayBox: camOverlayBox,
               updatedAt: Date.now()
             });
             syncProgramMonitor();
@@ -1271,6 +1318,9 @@
 
           webOverlayUrl = camOverlayUrl;
           rects.web = camOverlayBox;
+          if (autoFollowRotation) {
+            screenRotation = Number(cam.rotation || 0) % 360;
+          }
 
           await update(ref(db, `camerastream/cameras/${cam.id}`), {
             webOverlayUrl: camOverlayUrl,
@@ -1280,10 +1330,11 @@
             activeCamId: cam.id,
             source: camTitle,
             overlayUrl: webOverlayUrl,
-            overlayBox: rects.web,
+            overlayBox: camOverlayBox,
             logoSrc: logoOverlaySrc,
-            logoBox: rects.logo,
+            logoBox: { ...rects.logo },
             rotation: screenRotation,
+            autoFollowRotation,
             updatedAt: Date.now()
           });
           renderLiveCameras();
@@ -1333,30 +1384,36 @@
       if (p.activeMicCamId !== undefined) activeMicCamId = p.activeMicCamId || "";
       if (p.source !== undefined) currentSource = p.source || "";
       currentBanner = p.banner || "MONITOR";
-      if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
-      if (p.logoSrc !== undefined) logoOverlaySrc = p.logoSrc;
-      if (p.logoBox) {
-        rects.logo = {
-          left: Number(p.logoBox.left ?? 78),
-          top: Number(p.logoBox.top ?? 6),
-          width: Number(p.logoBox.width ?? 18),
-          height: Number(p.logoBox.height ?? 18)
-        };
+      if (typeof p.autoFollowRotation === "boolean") autoFollowRotation = p.autoFollowRotation;
+      if (p.rotation !== undefined && !autoFollowRotation) {
+        screenRotation = Number(p.rotation) || 0;
       }
 
-      const liveCams = getActiveLiveCameras();
-      const matchedCam = findSelectedLiveCam(liveCams);
-      if (currentSource.toLowerCase() !== "replay" && matchedCam) {
-        applyCameraOverlayToState(matchedCam);
-      } else {
-        if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
-        if (p.overlayBox) {
-          rects.web = {
-            left: Number(p.overlayBox.left ?? 14),
-            top: Number(p.overlayBox.top ?? 76),
-            width: Number(p.overlayBox.width ?? 72),
-            height: Number(p.overlayBox.height ?? 11)
+      if (Date.now() - lastLocalOverlaySaveAt >= 2500) {
+        if (p.logoSrc !== undefined) logoOverlaySrc = p.logoSrc;
+        if (p.logoBox) {
+          rects.logo = {
+            left: Number(p.logoBox.left ?? 78),
+            top: Number(p.logoBox.top ?? 6),
+            width: Number(p.logoBox.width ?? 18),
+            height: Number(p.logoBox.height ?? 18)
           };
+        }
+
+        const liveCams = getActiveLiveCameras();
+        const matchedCam = findSelectedLiveCam(liveCams);
+        if (currentSource.toLowerCase() !== "replay" && matchedCam && matchedCam.overlayBox) {
+          applyCameraOverlayToState(matchedCam);
+        } else {
+          if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
+          if (p.overlayBox) {
+            rects.web = {
+              left: Number(p.overlayBox.left ?? 14),
+              top: Number(p.overlayBox.top ?? 76),
+              width: Number(p.overlayBox.width ?? 72),
+              height: Number(p.overlayBox.height ?? 11)
+            };
+          }
         }
       }
 
