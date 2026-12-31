@@ -27,7 +27,10 @@
     .panel-title { font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #c9d1d9; }
 
     .pgm-monitor { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; border: 2px solid var(--border); user-select: none; touch-action: none; }
-    .pgm-monitor video { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; transform: translate(-50%, -50%); transform-origin: center center; }
+    .pgm-monitor video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: contain; display: block; pointer-events: none; transform: none;
+    }
     .pgm-hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 4; }
     .pgm-tag { background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.16); padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
     .pgm-lower-third { position: absolute; left: 14px; top: 44px; background: rgba(9,12,16,0.82); border-left: 4px solid var(--accent); padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 700; pointer-events: none; z-index: 4; }
@@ -54,7 +57,7 @@
     .cam-slot { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
     .cam-slot.active-pgm { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
     .slot-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); }
-    .slot-stage video { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; object-fit: contain; display: block; transform: translate(-50%, -50%); transform-origin: center center; }
+    .slot-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; transform: none; }
 
     .replay-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
     .replay-stage { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); }
@@ -100,7 +103,7 @@
   <main id="studioView" class="studio-grid hidden">
     <div class="col-stack">
       <section class="panel">
-        <div class="panel-head"><span class="panel-title">Program Monitor (Auto Upright)</span><span id="pgmSourceLabel" class="muted">Source: None</span></div>
+        <div class="panel-head"><span class="panel-title">Program Monitor</span><span id="pgmSourceLabel" class="muted">Source: None</span></div>
         <div id="pgmMonitor" class="pgm-monitor">
           <video id="pgmVideo" autoplay playsinline muted></video>
           <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left:14%;top:76%;width:72%;height:11%;">
@@ -118,7 +121,7 @@
         </div>
 
         <div class="row" style="justify-content:space-between;">
-          <span id="ovModeHint" class="muted">Auto orientation active. Drag overlay &amp; click Save &amp; Sync.</span>
+          <span id="ovModeHint" class="muted">Native WebRTC orientation. Drag overlay &amp; click Save &amp; Sync.</span>
           <div class="row">
             <span id="overlaySyncBadge" class="sync-ok hidden">Saved</span>
             <button id="slimOverlayBtn" class="sm">Make Slim</button>
@@ -212,15 +215,11 @@
       return { left: +left.toFixed(2), top: +top.toFixed(2), width: +width.toFixed(2), height: +height.toFixed(2) };
     }
 
-    // Auto-upright: if mobile is sideways (90/270), counter-rotate inside 16:9 box so PGM stays upright & unstretched
-    function applyAutoUprightVideo(videoEl, degValue) {
-      const deg = ((Number(degValue || 0) % 360) + 360) % 360;
-      const isSideways = deg === 90 || deg === 270;
-      const counterDeg = isSideways ? ((360 - deg) % 360) : 0;
+    function applyNativeVideo(videoEl) {
+      videoEl.style.width = "100%";
+      videoEl.style.height = "100%";
+      videoEl.style.transform = "none";
       videoEl.style.objectFit = "contain";
-      videoEl.style.width = isSideways ? "56.25%" : "100%";
-      videoEl.style.height = isSideways ? "177.78%" : "100%";
-      videoEl.style.transform = counterDeg ? `translate(-50%, -50%) rotate(${counterDeg}deg)` : "translate(-50%, -50%)";
     }
 
     function flashSavedBadge() {
@@ -397,7 +396,7 @@
       document.getElementById("pgmModeTag").textContent = currentSource.toLowerCase() === "replay" ? "REPLAY" : "PGM";
       document.getElementById("pgmBanner").textContent = `${displaySource} • ${currentBanner}`;
 
-      applyAutoUprightVideo(pgmVideo, camRotation); renderLayers();
+      applyNativeVideo(pgmVideo); renderLayers();
 
       if (currentSource.toLowerCase() === "replay" && replaySrcUrl) { pgmVideo.srcObject = null; if (pgmVideo.src !== replaySrcUrl) pgmVideo.src = replaySrcUrl; pgmVideo.muted = false; pgmVideo.play().catch(() => {}); return; }
       pgmVideo.removeAttribute("src");
@@ -423,7 +422,7 @@
           <div class="field"><label>Overlay URL</label><input type="url" class="s-url" value="${esc(cam.webOverlayUrl || "")}" /></div>
           <div class="row"><button class="go sm s-save-ov">Save Overlay</button><button class="primary sm s-apply">Show on PGM</button><button class="warn sm s-rec">${isRec ? "Stop & Download" : "Record & Save"}</button></div>`;
         const vid = card.querySelector("video");
-        applyAutoUprightVideo(vid, cam.rotation);
+        applyNativeVideo(vid);
         if (auth.currentUser) attachCameraStream(cam.id, vid, card.querySelector(".cam-rtc"));
 
         card.querySelector(".s-mic").addEventListener("click", () => selectCameraMic(cam.id));
