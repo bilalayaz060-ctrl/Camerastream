@@ -8,322 +8,69 @@
   <meta name="theme-color" content="#090c10" />
   <style>
     :root {
-      --bg: #090c10;
-      --surface: #11161f;
-      --surface-2: #171e2b;
-      --surface-3: #1f293b;
-      --text: #f0f6fc;
-      --muted: #8b949e;
-      --border: #263042;
-      --accent: #2f81f7;
-      --live: #da3633;
-      --ok: #2ea043;
-      --warn: #d29922;
+      --bg: #090c10; --surface: #11161f; --surface-2: #171e2b; --surface-3: #1f293b;
+      --text: #f0f6fc; --muted: #8b949e; --border: #263042; --accent: #2f81f7;
+      --live: #da3633; --ok: #2ea043; --warn: #d29922;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; }
-
     .studio-header {
-      height: 56px;
-      padding: 0 18px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 30;
+      height: 56px; padding: 0 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 30;
     }
-
     .brand-group { display: flex; align-items: center; gap: 10px; }
     .brand-title { font-weight: 800; font-size: 0.98rem; letter-spacing: 0.3px; }
-
-    .auth-shell {
-      min-height: calc(100vh - 56px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-
-    .auth-card {
-      width: 100%;
-      max-width: 390px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .studio-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      gap: 14px;
-      padding: 14px;
-      max-width: 1540px;
-      margin: 0 auto;
-    }
-
-    @media (max-width: 1020px) {
-      .studio-grid { grid-template-columns: 1fr; }
-    }
-
+    .auth-shell { min-height: calc(100vh - 56px); display: flex; align-items: center; justify-content: center; padding: 18px; }
+    .auth-card { width: 100%; max-width: 390px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    .studio-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; padding: 14px; max-width: 1540px; margin: 0 auto; }
+    @media (max-width: 1020px) { .studio-grid { grid-template-columns: 1fr; } }
     .col-stack { display: flex; flex-direction: column; gap: 14px; }
-
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 10px;
-    }
-
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
     .panel-title { font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #c9d1d9; }
 
     .pgm-monitor {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #000;
-      border-radius: 10px;
-      overflow: hidden;
-      border: 2px solid var(--border);
-      user-select: none;
-      touch-action: none;
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+      border-radius: 10px; overflow: hidden; border: 2px solid var(--border); user-select: none; touch-action: none;
     }
-
     .pgm-monitor video {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-      pointer-events: none;
-      transform: translate(-50%, -50%);
-      transform-origin: center center;
+      position: absolute; top: 50%; left: 50%; width: 100%; height: 100%;
+      object-fit: cover; display: block; pointer-events: none; transform: translate(-50%, -50%); transform-origin: center center;
     }
+    .pgm-hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 4; }
+    .pgm-tag { background: rgba(0, 0, 0, 0.72); border: 1px solid rgba(255, 255, 255, 0.16); padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .pgm-lower-third { position: absolute; left: 14px; top: 44px; background: rgba(9, 12, 16, 0.82); border-left: 4px solid var(--accent); padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 700; pointer-events: none; z-index: 4; }
 
-    .pgm-hud-top {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      pointer-events: none;
-      z-index: 4;
-    }
-
-    .pgm-tag {
-      background: rgba(0, 0, 0, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-
-    .pgm-lower-third {
-      position: absolute;
-      left: 14px;
-      top: 44px;
-      background: rgba(9, 12, 16, 0.82);
-      border-left: 4px solid var(--accent);
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      pointer-events: none;
-      z-index: 4;
-    }
-
-    .ov-box {
-      position: absolute;
-      min-width: 24px;
-      min-height: 6px;
-      overflow: hidden;
-      touch-action: none;
-    }
-
+    .ov-box { position: absolute; min-width: 24px; min-height: 6px; overflow: hidden; touch-action: none; }
     .ov-box.web-layer { z-index: 6; }
     .ov-box.logo-layer { z-index: 7; }
-
-    .ov-box.editing {
-      border: 2px dashed rgba(47, 129, 247, 0.95);
-      background: rgba(47, 129, 247, 0.04);
-      cursor: move;
-    }
-
-    .ov-box.logo-layer.editing {
-      border-color: rgba(63, 185, 80, 0.95);
-      background: rgba(63, 185, 80, 0.04);
-    }
-
-    .ov-box.locked {
-      border: none;
-      background: transparent;
-      cursor: default;
-      pointer-events: none;
-    }
-
-    .ov-box iframe,
-    .ov-box img {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      border: 0;
-      display: block;
-      pointer-events: none;
-      transform-origin: center center;
-      z-index: 1;
-    }
-
+    .ov-box.editing { border: 2px dashed rgba(47, 129, 247, 0.95); background: rgba(47, 129, 247, 0.04); cursor: move; }
+    .ov-box.logo-layer.editing { border-color: rgba(63, 185, 80, 0.95); background: rgba(63, 185, 80, 0.04); }
+    .ov-box.locked { border: none; background: transparent; cursor: default; pointer-events: none; }
+    .ov-box iframe, .ov-box img { position: relative; width: 100%; height: 100%; border: 0; display: block; pointer-events: none; transform-origin: center center; z-index: 1; }
     .ov-box img { object-fit: contain; }
-
-    .ov-chip {
-      position: absolute;
-      top: 0;
-      left: 0;
-      background: var(--accent);
-      color: #fff;
-      font-size: 0.65rem;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-bottom-right-radius: 4px;
-      pointer-events: none;
-      white-space: nowrap;
-      z-index: 5;
-    }
-
+    .ov-chip { position: absolute; top: 0; left: 0; background: var(--accent); color: #fff; font-size: 0.65rem; font-weight: 700; padding: 1px 6px; border-bottom-right-radius: 4px; pointer-events: none; white-space: nowrap; z-index: 5; }
     .logo-layer .ov-chip { background: var(--ok); }
-
-    .r-handle {
-      position: absolute;
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid var(--accent);
-      z-index: 6;
-      touch-action: none;
-    }
+    .r-handle { position: absolute; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--accent); z-index: 6; touch-action: none; }
     .logo-layer .r-handle { border-color: var(--ok); }
-
     .r-handle.e { top: 45%; right: 0; width: 6px; height: 14px; border-radius: 3px; cursor: ew-resize; }
     .r-handle.w { top: 45%; left: 0; width: 6px; height: 14px; border-radius: 3px; cursor: ew-resize; }
     .r-handle.n { top: 0; left: 50%; width: 18px; height: 5px; transform: translateX(-50%); border-radius: 3px; cursor: ns-resize; }
     .r-handle.se { right: 0; bottom: 0; width: 9px; height: 9px; border-radius: 2px; cursor: nwse-resize; }
 
-    .multicam-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    @media (max-width: 560px) {
-      .multicam-grid { grid-template-columns: 1fr; }
-    }
-
-    .cam-slot {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
+    .multicam-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 560px) { .multicam-grid { grid-template-columns: 1fr; } }
+    .cam-slot { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
     .cam-slot.active-pgm { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .slot-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); }
+    .slot-stage video { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; object-fit: cover; display: block; transform: translate(-50%, -50%); transform-origin: center center; }
 
-    .slot-stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #000;
-      border-radius: 7px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
+    .replay-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .replay-stage { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); }
+    .replay-stage video { width: 100%; height: 100%; object-fit: contain; display: block; }
 
-    .slot-stage video {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transform: translate(-50%, -50%);
-      transform-origin: center center;
-    }
-
-    .replay-box {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .replay-stage {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #000;
-      border-radius: 7px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-
-    .replay-stage video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .modal-card {
-      width: 100%;
-      max-width: 380px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-    }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); }
 
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -333,15 +80,7 @@
     .live-dot { color: #3fb950; font-size: 0.74rem; font-weight: 700; }
     .sync-ok { color: #3fb950; font-size: 0.75rem; font-weight: 700; }
 
-    input, select, button {
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-3);
-      color: var(--text);
-      padding: 8px 10px;
-      font-size: 0.84rem;
-    }
-
+    input, select, button { border-radius: 8px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text); padding: 8px 10px; font-size: 0.84rem; }
     input[type="file"] { padding: 6px; font-size: 0.78rem; }
     button { cursor: pointer; font-weight: 600; transition: filter 0.12s ease; }
     button:hover { filter: brightness(1.08); }
@@ -352,7 +91,6 @@
     button.mic-on { background: var(--accent); border-color: #58a6ff; color: #fff; }
     button.mic-off { background: #3b4352; border-color: #6e7681; color: #d0d7de; }
     button.sm { padding: 6px 9px; font-size: 0.76rem; }
-
     .hidden { display: none !important; }
   </style>
 </head>
@@ -372,14 +110,8 @@
     <div class="auth-card">
       <h3>Studio Sign In</h3>
       <p class="muted">Sign in with Firebase Email &amp; Password.</p>
-      <div class="field">
-        <label for="emailInp">Email</label>
-        <input id="emailInp" type="email" placeholder="admin@example.com" />
-      </div>
-      <div class="field">
-        <label for="passInp">Password</label>
-        <input id="passInp" type="password" placeholder="Password" />
-      </div>
+      <div class="field"><label for="emailInp">Email</label><input id="emailInp" type="email" placeholder="admin@example.com" /></div>
+      <div class="field"><label for="passInp">Password</label><input id="passInp" type="password" placeholder="Password" /></div>
       <button id="loginBtn" class="primary">Enter Studio</button>
       <p id="loginErr" class="muted" style="color: #ff7b72;"></p>
     </div>
@@ -395,29 +127,17 @@
 
         <div id="pgmMonitor" class="pgm-monitor">
           <video id="pgmVideo" autoplay playsinline muted></video>
-
           <div id="webOvBox" class="ov-box web-layer editing hidden" data-target="web" style="left: 14%; top: 76%; width: 72%; height: 11%;">
-            <span class="ov-chip">Web Overlay</span>
-            <iframe id="webOvFrame" scrolling="no"></iframe>
-            <div class="r-handle e" data-target="web" data-dir="e"></div>
-            <div class="r-handle w" data-target="web" data-dir="w"></div>
-            <div class="r-handle n" data-target="web" data-dir="n"></div>
-            <div class="r-handle se" data-target="web" data-dir="se"></div>
+            <span class="ov-chip">Web Overlay</span><iframe id="webOvFrame" scrolling="no"></iframe>
+            <div class="r-handle e" data-target="web" data-dir="e"></div><div class="r-handle w" data-target="web" data-dir="w"></div>
+            <div class="r-handle n" data-target="web" data-dir="n"></div><div class="r-handle se" data-target="web" data-dir="se"></div>
           </div>
-
           <div id="logoOvBox" class="ov-box logo-layer editing hidden" data-target="logo" style="left: 78%; top: 6%; width: 18%; height: 18%;">
-            <span class="ov-chip">Logo</span>
-            <img id="logoOvImg" alt="Logo Overlay" />
-            <div class="r-handle e" data-target="logo" data-dir="e"></div>
-            <div class="r-handle w" data-target="logo" data-dir="w"></div>
-            <div class="r-handle n" data-target="logo" data-dir="n"></div>
-            <div class="r-handle se" data-target="logo" data-dir="se"></div>
+            <span class="ov-chip">Logo</span><img id="logoOvImg" alt="Logo Overlay" />
+            <div class="r-handle e" data-target="logo" data-dir="e"></div><div class="r-handle w" data-target="logo" data-dir="w"></div>
+            <div class="r-handle n" data-target="logo" data-dir="n"></div><div class="r-handle se" data-target="logo" data-dir="se"></div>
           </div>
-
-          <div class="pgm-hud-top">
-            <span id="pgmModeTag" class="pgm-tag">PGM</span>
-            <span id="pgmStateTag" class="pgm-tag">MONITOR</span>
-          </div>
+          <div class="pgm-hud-top"><span id="pgmModeTag" class="pgm-tag">PGM</span><span id="pgmStateTag" class="pgm-tag">MONITOR</span></div>
           <div id="pgmBanner" class="pgm-lower-third">MONITOR</div>
         </div>
 
@@ -434,14 +154,8 @@
         </div>
 
         <div class="grid-2">
-          <div class="field">
-            <label for="logoUrlInp">Logo Image URL</label>
-            <input id="logoUrlInp" type="url" placeholder="https://.../logo.png" />
-          </div>
-          <div class="field">
-            <label for="logoFileInp">Or Pick Logo Picture</label>
-            <input id="logoFileInp" type="file" accept="image/*" />
-          </div>
+          <div class="field"><label for="logoUrlInp">Logo Image URL</label><input id="logoUrlInp" type="url" placeholder="https://.../logo.png" /></div>
+          <div class="field"><label for="logoFileInp">Or Pick Logo Picture</label><input id="logoFileInp" type="file" accept="image/*" /></div>
         </div>
         <div class="row">
           <button id="applyLogoBtn" class="primary sm">Show / Update Logo</button>
@@ -449,49 +163,26 @@
         </div>
 
         <div class="grid-2">
-          <div class="field">
-            <label for="pgmSourceInp">Active Source</label>
-            <input id="pgmSourceInp" type="text" placeholder="Camera name or Replay" />
-          </div>
-          <div class="field">
-            <label for="pgmBannerInp">Banner Text</label>
-            <input id="pgmBannerInp" type="text" placeholder="MONITOR" />
-          </div>
+          <div class="field"><label for="pgmSourceInp">Active Source</label><input id="pgmSourceInp" type="text" placeholder="Camera name or Replay" /></div>
+          <div class="field"><label for="pgmBannerInp">Banner Text</label><input id="pgmBannerInp" type="text" placeholder="MONITOR" /></div>
         </div>
-
-        <div class="row">
-          <button id="syncPgmBtn" class="primary">Update Program</button>
-        </div>
+        <div class="row"><button id="syncPgmBtn" class="primary">Update Program</button></div>
       </section>
     </div>
 
     <div class="col-stack">
       <section class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Active Live Cameras</span>
-          <span id="activeMicLabel" class="muted">Mic: Auto</span>
-        </div>
+        <div class="panel-head"><span class="panel-title">Active Live Cameras</span><span id="activeMicLabel" class="muted">Mic: Auto</span></div>
         <div id="multiCamGrid" class="multicam-grid"></div>
       </section>
 
       <section class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Replay Deck</span>
-          <span class="muted">Preview &amp; Take Replay</span>
-        </div>
+        <div class="panel-head"><span class="panel-title">Replay Deck</span><span class="muted">Preview &amp; Take Replay</span></div>
         <div class="replay-box">
-          <div class="replay-stage">
-            <video id="replayVideo" controls playsinline></video>
-          </div>
+          <div class="replay-stage"><video id="replayVideo" controls playsinline></video></div>
           <div class="grid-2">
-            <div class="field">
-              <label for="replayFileInp">Load Local Replay File</label>
-              <input id="replayFileInp" type="file" accept="video/*" />
-            </div>
-            <div class="field">
-              <label for="replayUrlInp">Or Replay Video URL</label>
-              <input id="replayUrlInp" type="url" placeholder="https://.../clip.mp4" />
-            </div>
+            <div class="field"><label for="replayFileInp">Load Local Replay File</label><input id="replayFileInp" type="file" accept="video/*" /></div>
+            <div class="field"><label for="replayUrlInp">Or Replay Video URL</label><input id="replayUrlInp" type="url" placeholder="https://.../clip.mp4" /></div>
           </div>
           <div class="row">
             <button id="loadReplayUrlBtn" class="sm">Load URL</button>
@@ -552,6 +243,7 @@
     let replaySrcUrl = "";
     let isEditingLayers = true;
     let screenRotation = 0;
+    let isPortraitSource = false;
     let pendingDeleteCam = null;
     let lastLocalOverlaySaveAt = 0;
 
@@ -566,23 +258,18 @@
       const height = Math.max(4, Math.min(100, Number(b.height ?? fallback.height)));
       const left = Math.max(0, Math.min(100 - width, Number(b.left ?? fallback.left)));
       const top = Math.max(0, Math.min(100 - height, Number(b.top ?? fallback.top)));
-      return {
-        left: Number(left.toFixed(2)),
-        top: Number(top.toFixed(2)),
-        width: Number(width.toFixed(2)),
-        height: Number(height.toFixed(2))
-      };
+      return { left: Number(left.toFixed(2)), top: Number(top.toFixed(2)), width: Number(width.toFixed(2)), height: Number(height.toFixed(2)) };
     }
 
-    function getFitRotationTransform(degValue, containerEl) {
+    function getFitRotationTransform(degValue, containerEl, portrait = false) {
       const deg = ((Number(degValue || 0) % 360) + 360) % 360;
       const isSideways = deg === 90 || deg === 270;
-      if (!isSideways) return `translate(-50%, -50%) rotate(${deg}deg)`;
-
       const w = containerEl?.clientWidth || 16;
       const h = containerEl?.clientHeight || 9;
       const ratio = w / Math.max(1, h);
-      const scale = ratio > 1 ? Math.min(ratio, 1 / ratio) * 1.15 : 1;
+      let scale = 1;
+      if (isSideways) scale = ratio > 1 ? Math.max(1.25, ratio * 0.78) : 1;
+      else if (portrait && ratio > 1.2) scale = 1.18;
       return `translate(-50%, -50%) rotate(${deg}deg) scale(${scale.toFixed(3)})`;
     }
 
@@ -595,28 +282,16 @@
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
       document.getElementById("loginErr").textContent = "";
-      try {
-        await signInWithEmailAndPassword(
-          auth,
-          document.getElementById("emailInp").value.trim(),
-          document.getElementById("passInp").value
-        );
-      } catch (e) {
-        document.getElementById("loginErr").textContent = e.message;
-      }
+      try { await signInWithEmailAndPassword(auth, document.getElementById("emailInp").value.trim(), document.getElementById("passInp").value); }
+      catch (e) { document.getElementById("loginErr").textContent = e.message; }
     });
-
     document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
 
     const copyPgmUrlBtn = document.getElementById("copyPgmUrlBtn");
     copyPgmUrlBtn.addEventListener("click", async () => {
       const url = new URL("./pgm.html", window.location.href).href;
-      try {
-        await navigator.clipboard.writeText(url);
-        alert("Program URL copied:\n" + url);
-      } catch (_) {
-        prompt("Copy Program URL:", url);
-      }
+      try { await navigator.clipboard.writeText(url); alert("Program URL copied:\n" + url); }
+      catch (_) { prompt("Copy Program URL:", url); }
     });
 
     onAuthStateChanged(auth, (user) => {
@@ -624,10 +299,7 @@
       document.getElementById("studioView").classList.toggle("hidden", !user);
       document.getElementById("logoutBtn").classList.toggle("hidden", !user);
       copyPgmUrlBtn.classList.toggle("hidden", !user);
-      if (user) {
-        renderLiveCameras();
-        syncProgramMonitor();
-      }
+      if (user) { renderLiveCameras(); syncProgramMonitor(); }
     });
 
     const pgmMonitor = document.getElementById("pgmMonitor");
@@ -643,42 +315,31 @@
     function applyRotationUI() {
       const deg = ((screenRotation % 360) + 360) % 360;
       screenRotation = deg;
-      const isSideways = deg === 90 || deg === 270;
-      const w = pgmMonitor.clientWidth || 16;
-      const h = pgmMonitor.clientHeight || 9;
-      const ratio = w / Math.max(1, h);
-      const scale = isSideways ? Math.min(ratio, 1 / ratio) * 1.15 : 1;
-      pgmVideo.style.transform = `translate(-50%, -50%) rotate(${deg}deg) scale(${scale.toFixed(3)})`;
+      pgmVideo.style.transform = getFitRotationTransform(deg, pgmMonitor, isPortraitSource);
     }
 
     function setLayersEditMode(editing) {
       isEditingLayers = editing;
       [webBox, logoBox].forEach((b) => {
-        b.classList.toggle("editing", editing);
-        b.classList.toggle("locked", !editing);
+        b.classList.toggle("editing", editing); b.classList.toggle("locked", !editing);
         b.querySelectorAll(".ov-chip, .r-handle").forEach((el) => el.classList.toggle("hidden", !editing));
       });
       editLayersBtn.classList.toggle("hidden", editing);
       saveLayersBtn.classList.toggle("hidden", !editing);
-      ovModeHint.textContent = editing
-        ? "Drag overlay & click Save & Sync to lock permanently."
-        : "Locked & synced. Click Edit Overlays to adjust.";
+      ovModeHint.textContent = editing ? "Drag overlay & click Save & Sync to lock permanently." : "Locked & synced. Click Edit Overlays to adjust.";
     }
 
     function getSlimScale(heightPct) {
       const baseH = 18;
-      if (heightPct >= baseH) return 1;
-      return Math.max(0.35, Number((heightPct / baseH).toFixed(3)));
+      return heightPct >= baseH ? 1 : Math.max(0.35, Number((heightPct / baseH).toFixed(3)));
     }
 
     function renderLayers() {
       rects.web = clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
       rects.logo = clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 });
 
-      webBox.style.left = `${rects.web.left}%`;
-      webBox.style.top = `${rects.web.top}%`;
-      webBox.style.width = `${rects.web.width}%`;
-      webBox.style.height = `${rects.web.height}%`;
+      webBox.style.left = `${rects.web.left}%`; webBox.style.top = `${rects.web.top}%`;
+      webBox.style.width = `${rects.web.width}%`; webBox.style.height = `${rects.web.height}%`;
 
       const slimScale = getSlimScale(rects.web.height);
       const invScale = slimScale < 1 ? Number((1 / slimScale).toFixed(3)) : 1;
@@ -688,71 +349,37 @@
       webFrame.style.top = slimScale < 1 ? `${(((1 - invScale) / 2) * 100).toFixed(1)}%` : "0%";
       webFrame.style.transform = `scale(${slimScale})`;
 
-      if (webOverlayUrl) {
-        if (webFrame.src !== webOverlayUrl) webFrame.src = webOverlayUrl;
-        webBox.classList.remove("hidden");
-      } else {
-        webFrame.src = "";
-        webBox.classList.add("hidden");
-      }
+      if (webOverlayUrl) { if (webFrame.src !== webOverlayUrl) webFrame.src = webOverlayUrl; webBox.classList.remove("hidden"); }
+      else { webFrame.src = ""; webBox.classList.add("hidden"); }
 
-      logoBox.style.left = `${rects.logo.left}%`;
-      logoBox.style.top = `${rects.logo.top}%`;
-      logoBox.style.width = `${rects.logo.width}%`;
-      logoBox.style.height = `${rects.logo.height}%`;
+      logoBox.style.left = `${rects.logo.left}%`; logoBox.style.top = `${rects.logo.top}%`;
+      logoBox.style.width = `${rects.logo.width}%`; logoBox.style.height = `${rects.logo.height}%`;
 
-      if (logoOverlaySrc) {
-        if (logoImg.src !== logoOverlaySrc) logoImg.src = logoOverlaySrc;
-        logoBox.classList.remove("hidden");
-      } else {
-        logoImg.removeAttribute("src");
-        logoBox.classList.add("hidden");
-      }
+      if (logoOverlaySrc) { if (logoImg.src !== logoOverlaySrc) logoImg.src = logoOverlaySrc; logoBox.classList.remove("hidden"); }
+      else { logoImg.removeAttribute("src"); logoBox.classList.add("hidden"); }
     }
 
     function applyCameraOverlayToState(cam) {
-      if (!cam) return;
-      if (Date.now() - lastLocalOverlaySaveAt < 3000) return;
-      if (typeof cam.webOverlayUrl === "string" && cam.webOverlayUrl.trim()) {
-        webOverlayUrl = cam.webOverlayUrl.trim();
-      }
-      if (cam.overlayBox) {
-        rects.web = clampBox(cam.overlayBox, rects.web);
-      }
+      if (!cam || Date.now() - lastLocalOverlaySaveAt < 3000) return;
+      if (typeof cam.webOverlayUrl === "string" && cam.webOverlayUrl.trim()) webOverlayUrl = cam.webOverlayUrl.trim();
+      if (cam.overlayBox) rects.web = clampBox(cam.overlayBox, rects.web);
     }
 
     let dragState = null;
-    function getXY(e) {
-      const p = e.touches?.[0] || e;
-      return { x: p.clientX, y: p.clientY };
-    }
+    function getXY(e) { const p = e.touches?.[0] || e; return { x: p.clientX, y: p.clientY }; }
 
     function beginDrag(e, targetKey, dir = "move") {
       if (!isEditingLayers) return;
       e.stopPropagation();
       const { x, y } = getXY(e);
       const mRect = pgmMonitor.getBoundingClientRect();
-      dragState = {
-        targetKey,
-        dir,
-        startX: x,
-        startY: y,
-        monW: mRect.width || 1,
-        monH: mRect.height || 1,
-        init: { ...rects[targetKey] }
-      };
+      dragState = { targetKey, dir, startX: x, startY: y, monW: mRect.width || 1, monH: mRect.height || 1, init: { ...rects[targetKey] } };
     }
 
     [webBox, logoBox].forEach((box) => {
       const key = box.dataset.target;
-      box.addEventListener("mousedown", (e) => {
-        if (!isEditingLayers) return;
-        beginDrag(e, key, e.target.dataset.dir || "move");
-      });
-      box.addEventListener("touchstart", (e) => {
-        if (!isEditingLayers) return;
-        beginDrag(e, key, e.target.dataset.dir || "move");
-      }, { passive: true });
+      box.addEventListener("mousedown", (e) => { if (isEditingLayers) beginDrag(e, key, e.target.dataset.dir || "move"); });
+      box.addEventListener("touchstart", (e) => { if (isEditingLayers) beginDrag(e, key, e.target.dataset.dir || "move"); }, { passive: true });
     });
 
     function onDragMove(e) {
@@ -762,31 +389,16 @@
       const dx = ((x - dragState.startX) / dragState.monW) * 100;
       const dy = ((y - dragState.startY) / dragState.monH) * 100;
       const init = dragState.init;
-
-      let left = init.left;
-      let top = init.top;
-      let width = init.width;
-      let height = init.height;
+      let left = init.left, top = init.top, width = init.width, height = init.height;
       const minSize = 4;
 
-      if (dragState.dir === "move") {
-        left = init.left + dx;
-        top = init.top + dy;
-      } else {
+      if (dragState.dir === "move") { left = init.left + dx; top = init.top + dy; }
+      else {
         if (dragState.dir.includes("e")) width = Math.max(minSize, init.width + dx);
-        if (dragState.dir.includes("w")) {
-          const shift = Math.max(-init.left, Math.min(init.width - minSize, dx));
-          left = init.left + shift;
-          width = init.width - shift;
-        }
+        if (dragState.dir.includes("w")) { const s = Math.max(-init.left, Math.min(init.width - minSize, dx)); left = init.left + s; width = init.width - s; }
         if (dragState.dir.includes("s")) height = Math.max(minSize, init.height + dy);
-        if (dragState.dir.includes("n")) {
-          const shiftY = Math.max(-init.top, Math.min(init.height - minSize, dy));
-          top = init.top + shiftY;
-          height = init.height - shiftY;
-        }
+        if (dragState.dir.includes("n")) { const sY = Math.max(-init.top, Math.min(init.height - minSize, dy)); top = init.top + sY; height = init.height - sY; }
       }
-
       rects[dragState.targetKey] = clampBox({ left, top, width, height }, init);
       renderLayers();
     }
@@ -798,409 +410,214 @@
 
     document.getElementById("slimOverlayBtn").addEventListener("click", () => {
       const nextH = Math.max(5, Number((rects.web.height - 2).toFixed(2)));
-      const diff = rects.web.height - nextH;
-      rects.web = clampBox({ ...rects.web, height: nextH, top: rects.web.top + diff }, rects.web);
-      setLayersEditMode(true);
-      renderLayers();
+      rects.web = clampBox({ ...rects.web, height: nextH, top: rects.web.top + (rects.web.height - nextH) }, rects.web);
+      setLayersEditMode(true); renderLayers();
     });
 
     document.getElementById("snapBottomFullBtn").addEventListener("click", () => {
       rects.web = clampBox({ left: 14, top: 82, width: 72, height: 11 }, rects.web);
-      setLayersEditMode(true);
-      renderLayers();
+      setLayersEditMode(true); renderLayers();
     });
 
     document.getElementById("logoFileInp").addEventListener("change", (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        logoOverlaySrc = String(reader.result || "");
-        document.getElementById("logoUrlInp").value = "";
-        setLayersEditMode(true);
-        renderLayers();
-      };
-      reader.readAsDataURL(f);
+      const r = new FileReader();
+      r.onload = () => { logoOverlaySrc = String(r.result || ""); document.getElementById("logoUrlInp").value = ""; setLayersEditMode(true); renderLayers(); };
+      r.readAsDataURL(f);
     });
 
     document.getElementById("applyLogoBtn").addEventListener("click", async () => {
       const urlVal = document.getElementById("logoUrlInp").value.trim();
       if (urlVal) logoOverlaySrc = urlVal;
       lastLocalOverlaySaveAt = Date.now();
-      setLayersEditMode(true);
-      renderLayers();
-      await update(progRef, {
-        logoSrc: logoOverlaySrc,
-        logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }),
-        updatedAt: Date.now()
-      });
+      setLayersEditMode(true); renderLayers();
+      await update(progRef, { logoSrc: logoOverlaySrc, logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }), updatedAt: Date.now() });
       flashSavedBadge();
     });
 
     document.getElementById("clearLogoBtn").addEventListener("click", async () => {
-      logoOverlaySrc = "";
-      document.getElementById("logoUrlInp").value = "";
-      lastLocalOverlaySaveAt = Date.now();
-      renderLayers();
-      await update(progRef, { logoSrc: "", updatedAt: Date.now() });
-      flashSavedBadge();
+      logoOverlaySrc = ""; document.getElementById("logoUrlInp").value = "";
+      lastLocalOverlaySaveAt = Date.now(); renderLayers();
+      await update(progRef, { logoSrc: "", updatedAt: Date.now() }); flashSavedBadge();
     });
 
     editLayersBtn.addEventListener("click", () => setLayersEditMode(true));
 
     document.getElementById("resetLayersBtn").addEventListener("click", () => {
-      rects = {
-        web: { left: 14, top: 76, width: 72, height: 11 },
-        logo: { left: 78, top: 6, width: 18, height: 18 }
-      };
-      setLayersEditMode(true);
-      renderLayers();
+      rects = { web: { left: 14, top: 76, width: 72, height: 11 }, logo: { left: 78, top: 6, width: 18, height: 18 } };
+      setLayersEditMode(true); renderLayers();
     });
 
     saveLayersBtn.addEventListener("click", async () => {
       lastLocalOverlaySaveAt = Date.now();
       const savedWebBox = clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
       const savedLogoBox = clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 });
-      rects.web = savedWebBox;
-      rects.logo = savedLogoBox;
+      rects.web = savedWebBox; rects.logo = savedLogoBox;
       const updates = {
-        "camerastream/program/overlayUrl": webOverlayUrl,
-        "camerastream/program/overlayBox": savedWebBox,
-        "camerastream/program/logoSrc": logoOverlaySrc,
-        "camerastream/program/logoBox": savedLogoBox,
-        "camerastream/program/rotation": screenRotation,
-        "camerastream/program/updatedAt": Date.now()
+        "camerastream/program/overlayUrl": webOverlayUrl, "camerastream/program/overlayBox": savedWebBox,
+        "camerastream/program/logoSrc": logoOverlaySrc, "camerastream/program/logoBox": savedLogoBox,
+        "camerastream/program/rotation": screenRotation, "camerastream/program/updatedAt": Date.now()
       };
       if (activeCamId && camsData[activeCamId]) {
         updates[`camerastream/cameras/${activeCamId}/webOverlayUrl`] = webOverlayUrl;
         updates[`camerastream/cameras/${activeCamId}/overlayBox`] = savedWebBox;
       }
-      await update(ref(db), updates);
-      setLayersEditMode(false);
-      flashSavedBadge();
+      await update(ref(db), updates); setLayersEditMode(false); flashSavedBadge();
     });
 
     async function pushProgram(overrideSource = null, overrideCamId = null) {
       const src = (overrideSource !== null ? overrideSource : document.getElementById("pgmSourceInp").value).trim() || currentSource || "Camera";
       const ban = document.getElementById("pgmBannerInp").value.trim() || currentBanner || "MONITOR";
       const cid = overrideCamId !== null ? overrideCamId : activeCamId;
-
       await update(progRef, {
-        activeCamId: cid,
-        activeMicCamId: activeMicCamId || cid,
-        source: src,
-        banner: ban,
-        overlayUrl: webOverlayUrl,
-        overlayBox: clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 }),
-        logoSrc: logoOverlaySrc,
-        logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }),
-        rotation: screenRotation,
-        updatedAt: Date.now()
+        activeCamId: cid, activeMicCamId: activeMicCamId || cid, source: src, banner: ban,
+        overlayUrl: webOverlayUrl, overlayBox: clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 }),
+        logoSrc: logoOverlaySrc, logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }),
+        rotation: screenRotation, updatedAt: Date.now()
       });
     }
-
     document.getElementById("syncPgmBtn").addEventListener("click", () => pushProgram());
 
     async function selectCameraMic(targetCamId) {
       const liveCams = getActiveLiveCameras();
-      const currentlyOn = activeMicCamId === targetCamId && Boolean(camsData[targetCamId]?.micEnabled);
-      const nextMicId = currentlyOn ? "" : targetCamId;
-
+      const nextMicId = (activeMicCamId === targetCamId && Boolean(camsData[targetCamId]?.micEnabled)) ? "" : targetCamId;
       const updates = {};
-      liveCams.forEach((c) => {
-        updates[`camerastream/cameras/${c.id}/micEnabled`] = (c.id === nextMicId);
-        updates[`camerastream/cameras/${c.id}/updatedAt`] = Date.now();
-      });
+      liveCams.forEach((c) => { updates[`camerastream/cameras/${c.id}/micEnabled`] = (c.id === nextMicId); updates[`camerastream/cameras/${c.id}/updatedAt`] = Date.now(); });
       updates["camerastream/program/activeMicCamId"] = nextMicId;
       updates["camerastream/program/updatedAt"] = Date.now();
-
       await update(ref(db), updates);
     }
 
     const replayVideo = document.getElementById("replayVideo");
     document.getElementById("replayFileInp").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      replaySrcUrl = URL.createObjectURL(file);
-      replayVideo.src = replaySrcUrl;
-      replayVideo.play().catch(() => {});
+      const file = e.target.files?.[0]; if (!file) return;
+      replaySrcUrl = URL.createObjectURL(file); replayVideo.src = replaySrcUrl; replayVideo.play().catch(() => {});
     });
-
     document.getElementById("loadReplayUrlBtn").addEventListener("click", () => {
-      const u = document.getElementById("replayUrlInp").value.trim();
-      if (!u) return;
-      replaySrcUrl = u;
-      replayVideo.src = u;
-      replayVideo.play().catch(() => {});
+      const u = document.getElementById("replayUrlInp").value.trim(); if (!u) return;
+      replaySrcUrl = u; replayVideo.src = u; replayVideo.play().catch(() => {});
     });
-
     document.getElementById("playReplayPgmBtn").addEventListener("click", async () => {
-      activeCamId = "";
-      currentSource = "Replay";
-      document.getElementById("pgmSourceInp").value = "Replay";
-      await pushProgram("Replay", "");
-      syncProgramMonitor();
+      activeCamId = ""; currentSource = "Replay"; document.getElementById("pgmSourceInp").value = "Replay";
+      await pushProgram("Replay", ""); syncProgramMonitor();
     });
 
     function downloadBlob(chunks, mimeType, camTitle) {
-      if (!chunks || !chunks.length) return false;
+      if (!chunks?.length) return false;
       const blob = new Blob(chunks, { type: mimeType || "video/webm" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${camTitle.replace(/\s+/g, "_")}_${Date.now()}.webm`;
-      a.click();
+      const a = document.createElement("a"); a.href = url; a.download = `${camTitle.replace(/\s+/g, "_")}_${Date.now()}.webm`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       return true;
     }
 
     function toggleCamRecording(camId, camTitle, btnEl) {
       const stream = peerMap[camId]?.stream;
-      if (!stream || stream.getTracks().length === 0) {
-        alert("No active stream to record yet.");
-        return;
-      }
-
-      if (recorders[camId] && recorders[camId].recorder.state === "recording") {
-        recorders[camId].recorder.stop();
-        if (btnEl) btnEl.textContent = "Record & Save";
-        return;
-      }
-
+      if (!stream?.getTracks().length) return alert("No active stream to record yet.");
+      if (recorders[camId]?.recorder.state === "recording") { recorders[camId].recorder.stop(); if (btnEl) btnEl.textContent = "Record & Save"; return; }
       const chunks = [];
       let recorder;
-      try {
-        recorder = new MediaRecorder(stream);
-      } catch (e) {
-        alert("Recording not supported on this browser: " + e.message);
-        return;
-      }
-
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-      };
-
-      recorder.onstop = () => {
-        downloadBlob(chunks, recorder.mimeType, camTitle);
-      };
-
-      recorders[camId] = { recorder, chunks };
-      recorder.start();
+      try { recorder = new MediaRecorder(stream); } catch (e) { return alert("Recording not supported: " + e.message); }
+      recorder.ondataavailable = (ev) => { if (ev.data?.size > 0) chunks.push(ev.data); };
+      recorder.onstop = () => downloadBlob(chunks, recorder.mimeType, camTitle);
+      recorders[camId] = { recorder, chunks }; recorder.start();
       if (btnEl) btnEl.textContent = "Stop & Download";
     }
 
     const deleteModal = document.getElementById("deleteModal");
-    const deleteModalTitle = document.getElementById("deleteModalTitle");
-    const deleteModalDesc = document.getElementById("deleteModalDesc");
-
     function openDeleteModal(camId, camTitle) {
       pendingDeleteCam = { camId, camTitle };
-      deleteModalTitle.textContent = `Delete "${camTitle}"?`;
-      deleteModalDesc.textContent = "Do you want to save the video before deleting this camera, or delete without saving video?";
+      document.getElementById("deleteModalTitle").textContent = `Delete "${camTitle}"?`;
       deleteModal.classList.remove("hidden");
     }
-
-    function closeDeleteModal() {
-      pendingDeleteCam = null;
-      deleteModal.classList.add("hidden");
-    }
-
+    function closeDeleteModal() { pendingDeleteCam = null; deleteModal.classList.add("hidden"); }
     document.getElementById("cancelDeleteBtn").addEventListener("click", closeDeleteModal);
 
     async function removeCameraFromStudio(camId) {
-      if (recorders[camId] && recorders[camId].recorder.state === "recording") {
-        try { recorders[camId].recorder.stop(); } catch (_) {}
-      }
+      if (recorders[camId]?.recorder.state === "recording") { try { recorders[camId].recorder.stop(); } catch (_) {} }
       delete recorders[camId];
-
-      if (peerMap[camId]?.pc) {
-        try { peerMap[camId].pc.close(); } catch (_) {}
-      }
+      if (peerMap[camId]?.pc) { try { peerMap[camId].pc.close(); } catch (_) {} }
       delete peerMap[camId];
-
       await remove(ref(db, `camerastream/cameras/${camId}`)).catch(() => {});
       await remove(ref(db, `camerastream/rtc/${camId}`)).catch(() => {});
-
-      if (activeCamId === camId) {
-        activeCamId = "";
-        currentSource = "";
-        document.getElementById("pgmSourceInp").value = "";
-        await update(progRef, { activeCamId: "", source: "", updatedAt: Date.now() }).catch(() => {});
-      }
-
-      if (activeMicCamId === camId) {
-        activeMicCamId = "";
-        await update(progRef, { activeMicCamId: "", updatedAt: Date.now() }).catch(() => {});
-      }
-
-      delete camsData[camId];
-      renderLiveCameras();
-      syncProgramMonitor();
+      if (activeCamId === camId) { activeCamId = ""; currentSource = ""; document.getElementById("pgmSourceInp").value = ""; await update(progRef, { activeCamId: "", source: "", updatedAt: Date.now() }).catch(() => {}); }
+      if (activeMicCamId === camId) { activeMicCamId = ""; await update(progRef, { activeMicCamId: "", updatedAt: Date.now() }).catch(() => {}); }
+      delete camsData[camId]; renderLiveCameras(); syncProgramMonitor();
     }
 
     document.getElementById("deleteNoSaveBtn").addEventListener("click", async () => {
-      if (!pendingDeleteCam) return;
-      const { camId } = pendingDeleteCam;
-      closeDeleteModal();
-      await removeCameraFromStudio(camId);
+      if (!pendingDeleteCam) return; const { camId } = pendingDeleteCam; closeDeleteModal(); await removeCameraFromStudio(camId);
     });
-
     document.getElementById("deleteWithSaveBtn").addEventListener("click", async () => {
-      if (!pendingDeleteCam) return;
-      const { camId, camTitle } = pendingDeleteCam;
-      closeDeleteModal();
-
+      if (!pendingDeleteCam) return; const { camId, camTitle } = pendingDeleteCam; closeDeleteModal();
       const existing = recorders[camId];
-      if (existing && existing.recorder.state === "recording") {
-        const recObj = existing.recorder;
-        const chunksArr = existing.chunks;
-        recObj.onstop = () => {
-          downloadBlob(chunksArr, recObj.mimeType, camTitle);
-        };
-        recObj.stop();
-        await new Promise((r) => setTimeout(r, 350));
-      } else if (existing && existing.chunks && existing.chunks.length) {
-        downloadBlob(existing.chunks, existing.recorder?.mimeType, camTitle);
-      } else if (peerMap[camId]?.stream && peerMap[camId].stream.getTracks().length) {
-        const stream = peerMap[camId].stream;
-        try {
-          const tempChunks = [];
-          const tempRec = new MediaRecorder(stream);
-          tempRec.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) tempChunks.push(ev.data);
-          };
-          tempRec.start();
-          await new Promise((r) => setTimeout(r, 900));
-          tempRec.stop();
-          await new Promise((r) => setTimeout(r, 250));
-          downloadBlob(tempChunks, tempRec.mimeType, camTitle);
-        } catch (_) {}
-      }
-
+      if (existing?.recorder.state === "recording") {
+        existing.recorder.onstop = () => downloadBlob(existing.chunks, existing.recorder.mimeType, camTitle);
+        existing.recorder.stop(); await new Promise((r) => setTimeout(r, 350));
+      } else if (existing?.chunks?.length) downloadBlob(existing.chunks, existing.recorder?.mimeType, camTitle);
       await removeCameraFromStudio(camId);
     });
 
     async function attachCameraStream(camId, videoEl, statusEl) {
-      if (peerMap[camId]) {
-        if (peerMap[camId].stream) {
-          videoEl.srcObject = peerMap[camId].stream;
-          videoEl.play().catch(() => {});
-        }
-        return;
-      }
-
+      if (peerMap[camId]) { if (peerMap[camId].stream) { videoEl.srcObject = peerMap[camId].stream; videoEl.play().catch(() => {}); } return; }
       const pc = new RTCPeerConnection(rtcConfig);
       const remoteStream = new MediaStream();
       const entry = { pc, stream: remoteStream, queue: [] };
-      peerMap[camId] = entry;
-      videoEl.srcObject = remoteStream;
-
-      pc.ontrack = (ev) => {
-        ev.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t));
-        videoEl.srcObject = remoteStream;
-        videoEl.play().catch(() => {});
-        syncProgramMonitor();
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (statusEl) statusEl.textContent = pc.connectionState.toUpperCase();
-      };
-
+      peerMap[camId] = entry; videoEl.srcObject = remoteStream;
+      pc.ontrack = (ev) => { ev.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t)); videoEl.srcObject = remoteStream; videoEl.play().catch(() => {}); syncProgramMonitor(); };
+      pc.onconnectionstatechange = () => { if (statusEl) statusEl.textContent = pc.connectionState.toUpperCase(); };
       const basePath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
-      pc.onicecandidate = (ev) => {
-        if (ev.candidate) {
-          push(ref(db, `${basePath}/viewerCandidates`), ev.candidate.toJSON()).catch(() => {});
-        }
-      };
-
+      pc.onicecandidate = (ev) => { if (ev.candidate) push(ref(db, `${basePath}/viewerCandidates`), ev.candidate.toJSON()).catch(() => {}); };
       const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
       await pc.setLocalDescription(offer);
-
-      await set(ref(db, basePath), {
-        offer: { type: offer.type, sdp: offer.sdp },
-        createdAt: Date.now()
-      });
-
+      await set(ref(db, basePath), { offer: { type: offer.type, sdp: offer.sdp }, createdAt: Date.now() });
       onValue(ref(db, `${basePath}/answer`), async (snap) => {
         const ans = snap.val();
         if (ans && !pc.currentRemoteDescription) {
           await pc.setRemoteDescription(new RTCSessionDescription(ans));
-          while (entry.queue.length) {
-            const c = entry.queue.shift();
-            try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
-          }
+          while (entry.queue.length) { const c = entry.queue.shift(); try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {} }
         }
       });
-
       onChildAdded(ref(db, `${basePath}/senderCandidates`), async (cSnap) => {
-        const c = cSnap.val();
-        if (!c) return;
-        if (pc.remoteDescription) {
-          try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
-        } else {
-          entry.queue.push(c);
-        }
+        const c = cSnap.val(); if (!c) return;
+        if (pc.remoteDescription) { try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {} } else entry.queue.push(c);
       });
     }
 
-    function getActiveLiveCameras() {
-      return Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive));
-    }
-
+    function getActiveLiveCameras() { return Object.values(camsData || {}).filter((c) => Boolean(c && c.isLive)); }
     function findSelectedLiveCam(liveCams) {
-      if (activeCamId) {
-        const byId = liveCams.find((c) => c.id === activeCamId);
-        if (byId) return byId;
-      }
-      if (currentSource) {
-        const byName = liveCams.find((c) => (c.name || c.id).toLowerCase() === currentSource.toLowerCase());
-        if (byName) return byName;
-      }
+      if (activeCamId) { const byId = liveCams.find((c) => c.id === activeCamId); if (byId) return byId; }
+      if (currentSource) { const byName = liveCams.find((c) => (c.name || c.id).toLowerCase() === currentSource.toLowerCase()); if (byName) return byName; }
       return liveCams[0] || null;
     }
 
     function syncProgramMonitor() {
-      const srcLabel = document.getElementById("pgmSourceLabel");
-      const modeTag = document.getElementById("pgmModeTag");
-      const stateTag = document.getElementById("pgmStateTag");
-      const bannerEl = document.getElementById("pgmBanner");
-      const micLbl = document.getElementById("activeMicLabel");
-
       const liveCams = getActiveLiveCameras();
       const matchedCam = findSelectedLiveCam(liveCams);
       const micCam = liveCams.find((c) => c.id === activeMicCamId && c.micEnabled !== false);
-      micLbl.textContent = micCam ? `Mic: ${micCam.name || micCam.id}` : "Mic: Off";
+      document.getElementById("activeMicLabel").textContent = micCam ? `Mic: ${micCam.name || micCam.id}` : "Mic: Off";
 
       screenRotation = matchedCam ? ((Number(matchedCam.rotation) % 360) + 360) % 360 : 0;
+      isPortraitSource = Boolean(matchedCam?.isPortrait);
 
-      const displaySource = currentSource.toLowerCase() === "replay"
-        ? "Replay"
-        : (matchedCam ? (matchedCam.name || matchedCam.id) : (currentSource || "None"));
+      const displaySource = currentSource.toLowerCase() === "replay" ? "Replay" : (matchedCam ? (matchedCam.name || matchedCam.id) : (currentSource || "None"));
+      document.getElementById("pgmSourceLabel").textContent = `Source: ${displaySource}`;
+      document.getElementById("pgmModeTag").textContent = currentSource.toLowerCase() === "replay" ? "REPLAY" : "PGM";
+      document.getElementById("pgmBanner").textContent = `${displaySource} • ${currentBanner}`;
 
-      srcLabel.textContent = `Source: ${displaySource}`;
-      modeTag.textContent = currentSource.toLowerCase() === "replay" ? "REPLAY" : "PGM";
-      stateTag.textContent = "MONITOR";
-      bannerEl.textContent = `${displaySource} • ${currentBanner}`;
-
-      applyRotationUI();
-      renderLayers();
+      applyRotationUI(); renderLayers();
 
       if (currentSource.toLowerCase() === "replay" && replaySrcUrl) {
-        pgmVideo.srcObject = null;
-        if (pgmVideo.src !== replaySrcUrl) pgmVideo.src = replaySrcUrl;
-        pgmVideo.muted = false;
-        pgmVideo.play().catch(() => {});
-        return;
+        pgmVideo.srcObject = null; if (pgmVideo.src !== replaySrcUrl) pgmVideo.src = replaySrcUrl;
+        pgmVideo.muted = false; pgmVideo.play().catch(() => {}); return;
       }
-
       pgmVideo.removeAttribute("src");
       if (matchedCam && peerMap[matchedCam.id]?.stream) {
         pgmVideo.srcObject = peerMap[matchedCam.id].stream;
         pgmVideo.muted = !(micCam && micCam.id === matchedCam.id);
         pgmVideo.play().catch(() => {});
-      } else {
-        pgmVideo.srcObject = null;
-      }
+      } else pgmVideo.srcObject = null;
     }
 
     function renderLiveCameras() {
@@ -1208,23 +625,14 @@
       const liveCams = getActiveLiveCameras();
       document.getElementById("dbStatus").textContent = `Live Cams: ${liveCams.length}`;
       grid.innerHTML = "";
-
-      if (liveCams.length === 0) {
-        grid.innerHTML = `<p class="muted" style="grid-column: 1 / -1;">No live cameras yet. Start camera on mobile app to appear here.</p>`;
-        return;
-      }
-
+      if (!liveCams.length) { grid.innerHTML = `<p class="muted" style="grid-column: 1 / -1;">No live cameras yet.</p>`; return; }
       const activeCam = findSelectedLiveCam(liveCams);
 
       liveCams.forEach((cam) => {
         const camTitle = cam.name || cam.id;
         const card = document.createElement("div");
-        card.className = "cam-slot";
-        if (activeCam && activeCam.id === cam.id) {
-          card.classList.add("active-pgm");
-        }
-
-        const isRec = Boolean(recorders[cam.id] && recorders[cam.id].recorder.state === "recording");
+        card.className = "cam-slot" + (activeCam && activeCam.id === cam.id ? " active-pgm" : "");
+        const isRec = Boolean(recorders[cam.id]?.recorder.state === "recording");
         const isMicOn = cam.micEnabled !== false && (!activeMicCamId || activeMicCamId === cam.id);
         const camRot = ((Number(cam.rotation) % 360) + 360) % 360;
 
@@ -1237,132 +645,66 @@
               <button class="cut sm s-del">Delete</button>
             </div>
           </div>
-
-          <div class="slot-stage">
-            <video autoplay playsinline muted></video>
-          </div>
-
-          <div class="field">
-            <label>Overlay URL</label>
-            <input type="url" class="s-url" value="${esc(cam.webOverlayUrl || "")}" placeholder="https://..." />
-          </div>
-
+          <div class="slot-stage"><video autoplay playsinline muted></video></div>
+          <div class="field"><label>Overlay URL</label><input type="url" class="s-url" value="${esc(cam.webOverlayUrl || "")}" placeholder="https://..." /></div>
           <div class="row">
             <button class="go sm s-save-ov">Save Overlay</button>
             <button class="primary sm s-apply">Show on PGM</button>
             <button class="warn sm s-rec">${isRec ? "Stop & Download" : "Record & Save"}</button>
-          </div>
-        `;
+          </div>`;
 
         const stageEl = card.querySelector(".slot-stage");
         const vid = card.querySelector("video");
-        vid.style.transform = getFitRotationTransform(camRot, stageEl);
-        const rtcEl = card.querySelector(".cam-rtc");
-
-        if (auth.currentUser) {
-          attachCameraStream(cam.id, vid, rtcEl);
-        }
+        vid.style.transform = getFitRotationTransform(camRot, stageEl, Boolean(cam.isPortrait));
+        if (auth.currentUser) attachCameraStream(cam.id, vid, card.querySelector(".cam-rtc"));
 
         card.querySelector(".s-mic").addEventListener("click", () => selectCameraMic(cam.id));
-
         card.querySelector(".s-save-ov").addEventListener("click", async (e) => {
-          const btn = e.currentTarget;
-          const url = card.querySelector(".s-url").value.trim();
+          const btn = e.currentTarget; const url = card.querySelector(".s-url").value.trim();
           const camOverlayBox = clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
           lastLocalOverlaySaveAt = Date.now();
-          await update(ref(db, `camerastream/cameras/${cam.id}`), {
-            webOverlayUrl: url,
-            overlayBox: camOverlayBox
-          });
-          if (activeCamId === cam.id) {
-            webOverlayUrl = url;
-            await update(progRef, {
-              overlayUrl: webOverlayUrl,
-              overlayBox: camOverlayBox,
-              updatedAt: Date.now()
-            });
-            syncProgramMonitor();
-          }
-          const oldText = btn.textContent;
-          btn.textContent = "Saved!";
-          setTimeout(() => { btn.textContent = oldText; }, 1100);
+          await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: url, overlayBox: camOverlayBox });
+          if (activeCamId === cam.id) { webOverlayUrl = url; await update(progRef, { overlayUrl: url, overlayBox: camOverlayBox, updatedAt: Date.now() }); syncProgramMonitor(); }
+          btn.textContent = "Saved!"; setTimeout(() => { btn.textContent = "Save Overlay"; }, 1100);
         });
-
         card.querySelector(".s-apply").addEventListener("click", async () => {
           const url = card.querySelector(".s-url").value.trim();
-          activeCamId = cam.id;
-          currentSource = camTitle;
-          document.getElementById("pgmSourceInp").value = camTitle;
-
+          activeCamId = cam.id; currentSource = camTitle; document.getElementById("pgmSourceInp").value = camTitle;
           const camOverlayUrl = url || (cam.webOverlayUrl || "").trim();
           const camOverlayBox = cam.overlayBox ? clampBox(cam.overlayBox, rects.web) : clampBox(rects.web, { left: 14, top: 76, width: 72, height: 11 });
-
-          webOverlayUrl = camOverlayUrl;
-          rects.web = camOverlayBox;
-          screenRotation = ((Number(cam.rotation) % 360) + 360) % 360;
-
-          await update(ref(db, `camerastream/cameras/${cam.id}`), {
-            webOverlayUrl: camOverlayUrl,
-            overlayBox: camOverlayBox
-          });
+          webOverlayUrl = camOverlayUrl; rects.web = camOverlayBox;
+          screenRotation = ((Number(cam.rotation) % 360) + 360) % 360; isPortraitSource = Boolean(cam.isPortrait);
+          await update(ref(db, `camerastream/cameras/${cam.id}`), { webOverlayUrl: camOverlayUrl, overlayBox: camOverlayBox });
           await update(progRef, {
-            activeCamId: cam.id,
-            source: camTitle,
-            overlayUrl: webOverlayUrl,
-            overlayBox: camOverlayBox,
-            logoSrc: logoOverlaySrc,
-            logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }),
-            rotation: screenRotation,
-            updatedAt: Date.now()
+            activeCamId: cam.id, source: camTitle, overlayUrl: webOverlayUrl, overlayBox: camOverlayBox,
+            logoSrc: logoOverlaySrc, logoBox: clampBox(rects.logo, { left: 78, top: 6, width: 18, height: 18 }),
+            rotation: screenRotation, updatedAt: Date.now()
           });
-          renderLiveCameras();
-          syncProgramMonitor();
+          renderLiveCameras(); syncProgramMonitor();
         });
-
-        const recBtn = card.querySelector(".s-rec");
-        recBtn.addEventListener("click", () => toggleCamRecording(cam.id, camTitle, recBtn));
-
+        card.querySelector(".s-rec").addEventListener("click", (e) => toggleCamRecording(cam.id, camTitle, e.currentTarget));
         card.querySelector(".s-del").addEventListener("click", () => openDeleteModal(cam.id, camTitle));
-
         grid.appendChild(card);
       });
     }
 
-    function esc(s) {
-      return String(s ?? "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
-    }
+    function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
 
-    window.addEventListener("resize", () => {
-      applyRotationUI();
-      renderLiveCameras();
-    });
+    window.addEventListener("resize", () => { applyRotationUI(); renderLiveCameras(); });
 
     onValue(camsRef, (snap) => {
       camsData = snap.val() || {};
       const liveCams = getActiveLiveCameras();
-      if (!activeCamId && liveCams.length) {
-        activeCamId = liveCams[0].id;
-        currentSource = liveCams[0].name || liveCams[0].id;
-      }
+      if (!activeCamId && liveCams.length) { activeCamId = liveCams[0].id; currentSource = liveCams[0].name || liveCams[0].id; }
       const enabledMicCam = liveCams.find((c) => c.micEnabled === true);
-      if (enabledMicCam) {
-        activeMicCamId = enabledMicCam.id;
-      }
+      if (enabledMicCam) activeMicCamId = enabledMicCam.id;
       const matchedCam = findSelectedLiveCam(liveCams);
-      if (matchedCam && currentSource.toLowerCase() !== "replay") {
-        applyCameraOverlayToState(matchedCam);
-      }
-      renderLiveCameras();
-      syncProgramMonitor();
-    }, (err) => {
-      document.getElementById("dbStatus").textContent = "DB Error: " + (err?.code || "permission");
-    });
+      if (matchedCam && currentSource.toLowerCase() !== "replay") applyCameraOverlayToState(matchedCam);
+      renderLiveCameras(); syncProgramMonitor();
+    }, (err) => { document.getElementById("dbStatus").textContent = "DB Error: " + (err?.code || "permission"); });
 
     onValue(progRef, (snap) => {
-      const p = snap.val();
-      if (!p) return;
+      const p = snap.val(); if (!p) return;
       if (p.activeCamId !== undefined) activeCamId = p.activeCamId || "";
       if (p.activeMicCamId !== undefined) activeMicCamId = p.activeMicCamId || "";
       if (p.source !== undefined) currentSource = p.source || "";
@@ -1370,31 +712,17 @@
 
       if (Date.now() - lastLocalOverlaySaveAt >= 3000) {
         if (p.logoSrc !== undefined) logoOverlaySrc = p.logoSrc;
-        if (p.logoBox) {
-          rects.logo = clampBox(p.logoBox, { left: 78, top: 6, width: 18, height: 18 });
-        }
-
-        const liveCams = getActiveLiveCameras();
-        const matchedCam = findSelectedLiveCam(liveCams);
-        if (currentSource.toLowerCase() !== "replay" && matchedCam && matchedCam.overlayBox) {
-          applyCameraOverlayToState(matchedCam);
-        } else {
+        if (p.logoBox) rects.logo = clampBox(p.logoBox, { left: 78, top: 6, width: 18, height: 18 });
+        const matchedCam = findSelectedLiveCam(getActiveLiveCameras());
+        if (currentSource.toLowerCase() !== "replay" && matchedCam?.overlayBox) applyCameraOverlayToState(matchedCam);
+        else {
           if (p.overlayUrl !== undefined) webOverlayUrl = p.overlayUrl;
-          if (p.overlayBox) {
-            rects.web = clampBox(p.overlayBox, { left: 14, top: 76, width: 72, height: 11 });
-          }
+          if (p.overlayBox) rects.web = clampBox(p.overlayBox, { left: 14, top: 76, width: 72, height: 11 });
         }
       }
-
-      if (document.activeElement !== document.getElementById("pgmSourceInp")) {
-        document.getElementById("pgmSourceInp").value = currentSource;
-      }
-      if (document.activeElement !== document.getElementById("pgmBannerInp")) {
-        document.getElementById("pgmBannerInp").value = currentBanner;
-      }
-
-      renderLiveCameras();
-      syncProgramMonitor();
+      if (document.activeElement !== document.getElementById("pgmSourceInp")) document.getElementById("pgmSourceInp").value = currentSource;
+      if (document.activeElement !== document.getElementById("pgmBannerInp")) document.getElementById("pgmBannerInp").value = currentBanner;
+      renderLiveCameras(); syncProgramMonitor();
     });
   </script>
 </body>

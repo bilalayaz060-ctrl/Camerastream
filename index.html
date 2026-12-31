@@ -108,30 +108,11 @@
       touch-action: manipulation;
     }
 
-    .cam-btn.mic.on {
-      background: #2f81f7;
-      border-color: #58a6ff;
-    }
-
-    .cam-btn.mic.off {
-      background: #484f58;
-      border-color: #8b949e;
-    }
-
-    .cam-btn.go {
-      background: #2ea043;
-      border-color: #46c15b;
-    }
-
-    .cam-btn.stop {
-      background: #da3633;
-      border-color: #ff7b72;
-    }
-
-    .cam-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
+    .cam-btn.mic.on { background: #2f81f7; border-color: #58a6ff; }
+    .cam-btn.mic.off { background: #484f58; border-color: #8b949e; }
+    .cam-btn.go { background: #2ea043; border-color: #46c15b; }
+    .cam-btn.stop { background: #da3633; border-color: #ff7b72; }
+    .cam-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
     .status-chip {
       font-size: 0.72rem;
@@ -142,11 +123,7 @@
       color: #c9d1d9;
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
-
-    .status-chip.live {
-      background: rgba(218, 54, 51, 0.92);
-      color: #fff;
-    }
+    .status-chip.live { background: rgba(218, 54, 51, 0.92); color: #fff; }
 
     .drawer {
       position: fixed;
@@ -167,17 +144,8 @@
       touch-action: manipulation;
     }
 
-    .drawer-field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .drawer-field label {
-      font-size: 0.72rem;
-      color: #b4becb;
-      font-weight: 700;
-    }
+    .drawer-field { display: flex; flex-direction: column; gap: 4px; }
+    .drawer-field label { font-size: 0.72rem; color: #b4becb; font-weight: 700; }
 
     select, input {
       width: 100%;
@@ -204,14 +172,8 @@
 <body>
   <div id="stage" class="stage">
     <video id="camVideo" autoplay playsinline muted></video>
-
-    <div id="mWebOv" class="mobile-ov web hidden">
-      <iframe id="mWebFrame"></iframe>
-    </div>
-
-    <div id="mLogoOv" class="mobile-ov logo hidden">
-      <img id="mLogoImg" alt="Logo" />
-    </div>
+    <div id="mWebOv" class="mobile-ov web hidden"><iframe id="mWebFrame"></iframe></div>
+    <div id="mLogoOv" class="mobile-ov logo hidden"><img id="mLogoImg" alt="Logo" /></div>
   </div>
 
   <div class="top-bar">
@@ -219,7 +181,6 @@
       <button id="menuToggleBtn" type="button" class="menu-btn" aria-label="Menu">☰</button>
       <span id="statusChip" class="status-chip">STANDBY</span>
     </div>
-
     <div class="top-right">
       <button id="micToggleBtn" type="button" class="cam-btn mic on">Mic On</button>
       <button id="goLiveBtn" type="button" class="cam-btn go">GO LIVE</button>
@@ -232,7 +193,6 @@
       <label for="camNameCustom">Camera Name</label>
       <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" />
     </div>
-
     <div class="drawer-field">
       <label for="lensSelect">Front / Back</label>
       <select id="lensSelect">
@@ -240,14 +200,10 @@
         <option value="user">Front Cam</option>
       </select>
     </div>
-
     <div class="drawer-field">
       <label for="deviceSelect">Camera Lens</label>
-      <select id="deviceSelect">
-        <option value="">Default 1x Lens</option>
-      </select>
+      <select id="deviceSelect"><option value="">Default 1x Lens</option></select>
     </div>
-
     <div class="drawer-field">
       <label for="resSelect">Resolution</label>
       <select id="resSelect">
@@ -256,7 +212,6 @@
         <option value="auto">Auto</option>
       </select>
     </div>
-
     <div class="zoom-badge">
       <span>Pinch Zoom / Double-Tap Reset</span>
       <span id="zoomReadout">1.0x</span>
@@ -349,24 +304,18 @@
           const caps = track.getCapabilities();
           if (!caps.zoom) return;
           const baseMin = typeof caps.zoom.min === "number" ? caps.zoom.min : 1;
-          const target = pinchScale === 1
-            ? Math.max(1, baseMin)
-            : Math.max(baseMin, Math.min(caps.zoom.max ?? pinchScale, pinchScale));
+          const target = pinchScale === 1 ? Math.max(1, baseMin) : Math.max(baseMin, Math.min(caps.zoom.max ?? pinchScale, pinchScale));
           await track.applyConstraints({ advanced: [{ zoom: target }] });
         } catch (_) {}
       }, 90);
     }
 
     function touchDist(touches) {
-      const dx = touches[0].clientX - touches[1].clientX;
-      const dy = touches[0].clientY - touches[1].clientY;
-      return Math.hypot(dx, dy);
+      return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
     }
 
     stageEl.addEventListener("touchstart", (e) => {
-      if (!sideDrawer.classList.contains("hidden") && e.touches.length === 1) {
-        sideDrawer.classList.add("hidden");
-      }
+      if (!sideDrawer.classList.contains("hidden") && e.touches.length === 1) sideDrawer.classList.add("hidden");
       if (e.touches.length === 2) {
         startDist = touchDist(e.touches);
         startPinchScale = pinchScale;
@@ -380,8 +329,7 @@
     stageEl.addEventListener("touchmove", (e) => {
       if (e.touches.length === 2 && startDist > 0) {
         if (e.cancelable) e.preventDefault();
-        const ratio = touchDist(e.touches) / startDist;
-        setZoom(startPinchScale * ratio);
+        setZoom(startPinchScale * (touchDist(e.touches) / startDist));
       }
     }, { passive: false });
 
@@ -396,11 +344,7 @@
     }
 
     function applyMicState() {
-      if (localStream) {
-        localStream.getAudioTracks().forEach((t) => {
-          t.enabled = micEnabled;
-        });
-      }
+      if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
       micToggleBtn.textContent = micEnabled ? "Mic On" : "Mic Off";
       micToggleBtn.classList.toggle("on", micEnabled);
       micToggleBtn.classList.toggle("off", !micEnabled);
@@ -409,9 +353,7 @@
     micToggleBtn.addEventListener("click", async () => {
       micEnabled = !micEnabled;
       applyMicState();
-      if (isStreaming) {
-        await update(camRef, { micEnabled, updatedAt: Date.now() });
-      }
+      if (isStreaming) await update(camRef, { micEnabled, updatedAt: Date.now() });
     });
 
     function getDeviceRotation() {
@@ -423,22 +365,12 @@
       const deg = getDeviceRotation();
       const w = window.innerWidth || screen.width || 1080;
       const h = window.innerHeight || screen.height || 1920;
-      const isPortrait = h >= w;
-      return {
-        rotation: deg,
-        viewWidth: w,
-        viewHeight: h,
-        isPortrait
-      };
+      return { rotation: deg, viewWidth: w, viewHeight: h, isPortrait: h >= w };
     }
 
     async function syncOrientationNow() {
       if (!isStreaming) return;
-      const payload = getOrientationPayload();
-      await update(camRef, {
-        ...payload,
-        updatedAt: Date.now()
-      }).catch(() => {});
+      await update(camRef, { ...getOrientationPayload(), updatedAt: Date.now() }).catch(() => {});
     }
 
     function scheduleOrientationSync() {
@@ -459,9 +391,7 @@
           opt.textContent = c.label || `Camera ${idx + 1}`;
           deviceSelect.appendChild(opt);
         });
-        if (prevVal && cams.some((c) => c.deviceId === prevVal)) {
-          deviceSelect.value = prevVal;
-        }
+        if (prevVal && cams.some((c) => c.deviceId === prevVal)) deviceSelect.value = prevVal;
       } catch (_) {}
     }
 
@@ -469,17 +399,9 @@
       const facingMode = lensSelect.value || "environment";
       const res = resSelect.value;
       const chosenId = deviceSelect.value;
-      const constraints = chosenId
-        ? { deviceId: { exact: chosenId } }
-        : { facingMode };
-
-      if (res === "1080p") {
-        constraints.width = { ideal: 1920 };
-        constraints.height = { ideal: 1080 };
-      } else if (res === "720p") {
-        constraints.width = { ideal: 1280 };
-        constraints.height = { ideal: 720 };
-      }
+      const constraints = chosenId ? { deviceId: { exact: chosenId } } : { facingMode };
+      if (res === "1080p") { constraints.width = { ideal: 1920 }; constraints.height = { ideal: 1080 }; }
+      else if (res === "720p") { constraints.width = { ideal: 1280 }; constraints.height = { ideal: 720 }; }
       return constraints;
     }
 
@@ -490,44 +412,26 @@
       const mLogoImg = document.getElementById("mLogoImg");
 
       const wBox = clampBox(prog?.overlayBox, { left: 14, top: 76, width: 72, height: 11 });
-      mWebOv.style.left = `${wBox.left}%`;
-      mWebOv.style.top = `${wBox.top}%`;
-      mWebOv.style.width = `${wBox.width}%`;
-      mWebOv.style.height = `${wBox.height}%`;
-
+      mWebOv.style.left = `${wBox.left}%`; mWebOv.style.top = `${wBox.top}%`;
+      mWebOv.style.width = `${wBox.width}%`; mWebOv.style.height = `${wBox.height}%`;
       if (prog?.overlayUrl) {
         if (mWebFrame.src !== prog.overlayUrl) mWebFrame.src = prog.overlayUrl;
         mWebOv.classList.remove("hidden");
-      } else {
-        mWebFrame.src = "";
-        mWebOv.classList.add("hidden");
-      }
+      } else { mWebFrame.src = ""; mWebOv.classList.add("hidden"); }
 
       const lBox = clampBox(prog?.logoBox, { left: 78, top: 6, width: 18, height: 18 });
-      mLogoOv.style.left = `${lBox.left}%`;
-      mLogoOv.style.top = `${lBox.top}%`;
-      mLogoOv.style.width = `${lBox.width}%`;
-      mLogoOv.style.height = `${lBox.height}%`;
-
+      mLogoOv.style.left = `${lBox.left}%`; mLogoOv.style.top = `${lBox.top}%`;
+      mLogoOv.style.width = `${lBox.width}%`; mLogoOv.style.height = `${lBox.height}%`;
       if (prog?.logoSrc) {
         if (mLogoImg.src !== prog.logoSrc) mLogoImg.src = prog.logoSrc;
         mLogoOv.classList.remove("hidden");
-      } else {
-        mLogoImg.removeAttribute("src");
-        mLogoOv.classList.add("hidden");
-      }
+      } else { mLogoImg.removeAttribute("src"); mLogoOv.classList.add("hidden"); }
     }
 
     async function startLive() {
-      if (localStream) {
-        localStream.getTracks().forEach((t) => t.stop());
-      }
+      if (localStream) localStream.getTracks().forEach((t) => t.stop());
       const facingMode = lensSelect.value || "environment";
-
-      localStream = await navigator.mediaDevices.getUserMedia({
-        video: buildVideoConstraints(),
-        audio: true
-      });
+      localStream = await navigator.mediaDevices.getUserMedia({ video: buildVideoConstraints(), audio: true });
       await populateCameraDevices();
 
       videoEl.srcObject = localStream;
@@ -542,16 +446,9 @@
       statusChip.textContent = `LIVE • ${camName}`;
       statusChip.classList.add("live");
 
-      const orient = getOrientationPayload();
       await set(camRef, {
-        id: camId,
-        name: camName,
-        facingMode,
-        resolution: resSelect.value,
-        micEnabled,
-        isLive: true,
-        ...orient,
-        updatedAt: Date.now()
+        id: camId, name: camName, facingMode, resolution: resSelect.value,
+        micEnabled, isLive: true, ...getOrientationPayload(), updatedAt: Date.now()
       });
 
       listenForViewers();
@@ -568,23 +465,17 @@
         const pc = new RTCPeerConnection(rtcConfig);
         const queue = [];
         senders[viewerId] = { pc, queue };
-
         localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
 
         const vPath = `camerastream/rtc/${camId}/viewers/${viewerId}`;
         pc.onicecandidate = (ev) => {
-          if (ev.candidate) {
-            push(ref(db, `${vPath}/senderCandidates`), ev.candidate.toJSON()).catch(() => {});
-          }
+          if (ev.candidate) push(ref(db, `${vPath}/senderCandidates`), ev.candidate.toJSON()).catch(() => {});
         };
 
         await pc.setRemoteDescription(new RTCSessionDescription(vData.offer));
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-
-        await update(ref(db, vPath), {
-          answer: { type: answer.type, sdp: answer.sdp }
-        });
+        await update(ref(db, vPath), { answer: { type: answer.type, sdp: answer.sdp } });
 
         while (queue.length) {
           const c = queue.shift();
@@ -594,11 +485,8 @@
         onChildAdded(ref(db, `${vPath}/viewerCandidates`), async (cSnap) => {
           const c = cSnap.val();
           if (!c) return;
-          if (pc.remoteDescription) {
-            try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
-          } else {
-            queue.push(c);
-          }
+          if (pc.remoteDescription) { try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {} }
+          else queue.push(c);
         });
       });
     }
@@ -606,41 +494,21 @@
     async function stopLive() {
       isStreaming = false;
       Object.values(senders).forEach((s) => s.pc.close());
-      if (localStream) {
-        localStream.getTracks().forEach((t) => t.stop());
-        localStream = null;
-      }
+      if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
       videoEl.srcObject = null;
       goLiveBtn.disabled = false;
       stopBtn.disabled = true;
       statusChip.textContent = "STANDBY";
       statusChip.classList.remove("live");
-
       await update(camRef, { isLive: false, updatedAt: Date.now() });
       await remove(ref(db, `camerastream/rtc/${camId}`)).catch(() => {});
     }
 
-    goLiveBtn.addEventListener("click", () => {
-      startLive().catch((err) => {
-        statusChip.textContent = "CAM ERROR";
-        alert("Camera error: " + err.message);
-      });
-    });
-
+    goLiveBtn.addEventListener("click", () => startLive().catch((err) => { statusChip.textContent = "CAM ERROR"; alert("Camera error: " + err.message); }));
     stopBtn.addEventListener("click", stopLive);
-
-    lensSelect.addEventListener("change", () => {
-      deviceSelect.value = "";
-      if (isStreaming) startLive().catch(() => {});
-    });
-
-    deviceSelect.addEventListener("change", () => {
-      if (isStreaming) startLive().catch(() => {});
-    });
-
-    resSelect.addEventListener("change", () => {
-      if (isStreaming) startLive().catch(() => {});
-    });
+    lensSelect.addEventListener("change", () => { deviceSelect.value = ""; if (isStreaming) startLive().catch(() => {}); });
+    deviceSelect.addEventListener("change", () => { if (isStreaming) startLive().catch(() => {}); });
+    resSelect.addEventListener("change", () => { if (isStreaming) startLive().catch(() => {}); });
 
     window.addEventListener("orientationchange", scheduleOrientationSync);
     window.addEventListener("resize", scheduleOrientationSync);
@@ -655,16 +523,10 @@
       }
     });
 
-    onValue(progRef, (snap) => {
-      const p = snap.val();
-      if (!p) return;
-      applySavedOverlays(p);
-    });
-
+    onValue(progRef, (snap) => { const p = snap.val(); if (p) applySavedOverlays(p); });
     onValue(camRef, (snap) => {
       const c = snap.val();
-      if (!c || typeof c.micEnabled !== "boolean") return;
-      if (micEnabled !== c.micEnabled) {
+      if (c && typeof c.micEnabled === "boolean" && micEnabled !== c.micEnabled) {
         micEnabled = c.micEnabled;
         applyMicState();
       }
