@@ -115,7 +115,7 @@
       left: 50%;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
       pointer-events: none;
       transform: translate(-50%, -50%);
@@ -264,10 +264,14 @@
     }
 
     .slot-stage video {
+      position: absolute;
+      top: 50%;
+      left: 50%;
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+      transform: translate(-50%, -50%);
       transform-origin: center center;
     }
 
@@ -570,6 +574,18 @@
       };
     }
 
+    function getFitRotationTransform(degValue, containerEl) {
+      const deg = ((Number(degValue || 0) % 360) + 360) % 360;
+      const isSideways = deg === 90 || deg === 270;
+      if (!isSideways) return `translate(-50%, -50%) rotate(${deg}deg)`;
+
+      const w = containerEl?.clientWidth || 16;
+      const h = containerEl?.clientHeight || 9;
+      const ratio = w / Math.max(1, h);
+      const scale = ratio > 1 ? Math.min(ratio, 1 / ratio) * 1.15 : 1;
+      return `translate(-50%, -50%) rotate(${deg}deg) scale(${scale.toFixed(3)})`;
+    }
+
     function flashSavedBadge() {
       const badge = document.getElementById("overlaySyncBadge");
       badge.classList.remove("hidden");
@@ -627,7 +643,12 @@
     function applyRotationUI() {
       const deg = ((screenRotation % 360) + 360) % 360;
       screenRotation = deg;
-      pgmVideo.style.transform = deg ? `translate(-50%, -50%) rotate(${deg}deg)` : "translate(-50%, -50%)";
+      const isSideways = deg === 90 || deg === 270;
+      const w = pgmMonitor.clientWidth || 16;
+      const h = pgmMonitor.clientHeight || 9;
+      const ratio = w / Math.max(1, h);
+      const scale = isSideways ? Math.min(ratio, 1 / ratio) * 1.15 : 1;
+      pgmVideo.style.transform = `translate(-50%, -50%) rotate(${deg}deg) scale(${scale.toFixed(3)})`;
     }
 
     function setLayersEditMode(editing) {
@@ -1218,7 +1239,7 @@
           </div>
 
           <div class="slot-stage">
-            <video autoplay playsinline muted style="transform: ${camRot ? `rotate(${camRot}deg)` : "none"};"></video>
+            <video autoplay playsinline muted></video>
           </div>
 
           <div class="field">
@@ -1233,7 +1254,9 @@
           </div>
         `;
 
+        const stageEl = card.querySelector(".slot-stage");
         const vid = card.querySelector("video");
+        vid.style.transform = getFitRotationTransform(camRot, stageEl);
         const rtcEl = card.querySelector(".cam-rtc");
 
         if (auth.currentUser) {
@@ -1310,6 +1333,11 @@
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
     }
+
+    window.addEventListener("resize", () => {
+      applyRotationUI();
+      renderLiveCameras();
+    });
 
     onValue(camsRef, (snap) => {
       camsData = snap.val() || {};

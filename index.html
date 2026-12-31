@@ -312,6 +312,7 @@
     let startDist = 0;
     let lastTapTime = 0;
     let hardwareZoomTimer = null;
+    let orientationTimer = null;
     const senders = {};
 
     const savedName = localStorage.getItem("cs_cam_name");
@@ -418,6 +419,33 @@
       return ((Number(deg) % 360) + 360) % 360;
     }
 
+    function getOrientationPayload() {
+      const deg = getDeviceRotation();
+      const w = window.innerWidth || screen.width || 1080;
+      const h = window.innerHeight || screen.height || 1920;
+      const isPortrait = h >= w;
+      return {
+        rotation: deg,
+        viewWidth: w,
+        viewHeight: h,
+        isPortrait
+      };
+    }
+
+    async function syncOrientationNow() {
+      if (!isStreaming) return;
+      const payload = getOrientationPayload();
+      await update(camRef, {
+        ...payload,
+        updatedAt: Date.now()
+      }).catch(() => {});
+    }
+
+    function scheduleOrientationSync() {
+      clearTimeout(orientationTimer);
+      orientationTimer = setTimeout(syncOrientationNow, 120);
+    }
+
     async function populateCameraDevices() {
       if (!navigator.mediaDevices?.enumerateDevices) return;
       try {
@@ -514,6 +542,7 @@
       statusChip.textContent = `LIVE • ${camName}`;
       statusChip.classList.add("live");
 
+      const orient = getOrientationPayload();
       await set(camRef, {
         id: camId,
         name: camName,
@@ -521,7 +550,7 @@
         resolution: resSelect.value,
         micEnabled,
         isLive: true,
-        rotation: getDeviceRotation(),
+        ...orient,
         updatedAt: Date.now()
       });
 
@@ -613,10 +642,9 @@
       if (isStreaming) startLive().catch(() => {});
     });
 
-    window.addEventListener("orientationchange", async () => {
-      if (!isStreaming) return;
-      await update(camRef, { rotation: getDeviceRotation(), updatedAt: Date.now() }).catch(() => {});
-    });
+    window.addEventListener("orientationchange", scheduleOrientationSync);
+    window.addEventListener("resize", scheduleOrientationSync);
+    screen.orientation?.addEventListener?.("change", scheduleOrientationSync);
 
     camNameCustom.addEventListener("input", async () => {
       const nm = getSelectedCamName();
