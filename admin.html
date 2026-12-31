@@ -118,7 +118,6 @@
       display: block;
       pointer-events: none;
       transform-origin: center center;
-      transition: transform 0.16s ease;
     }
 
     .pgm-hud-top {
@@ -417,16 +416,6 @@
         </div>
 
         <div class="row" style="justify-content: space-between;">
-          <span id="rotLabel" class="muted">Auto Rotation: 0°</span>
-          <div class="row">
-            <button id="rotAutoBtn" class="go sm">Auto Follow Cam</button>
-            <button id="rotLeftBtn" class="sm">-90°</button>
-            <button id="rotRightBtn" class="sm">+90°</button>
-            <button id="rotStraightBtn" class="primary sm">0°</button>
-          </div>
-        </div>
-
-        <div class="row" style="justify-content: space-between;">
           <span id="ovModeHint" class="muted">Drag overlay &amp; click Save &amp; Sync to lock permanently.</span>
           <div class="row">
             <span id="overlaySyncBadge" class="sync-ok hidden">Saved</span>
@@ -557,7 +546,6 @@
     let replaySrcUrl = "";
     let isEditingLayers = true;
     let screenRotation = 0;
-    let autoFollowRotation = true;
     let pendingDeleteCam = null;
     let lastLocalOverlaySaveAt = 0;
 
@@ -619,43 +607,12 @@
     const editLayersBtn = document.getElementById("editLayersBtn");
     const saveLayersBtn = document.getElementById("saveLayersBtn");
     const ovModeHint = document.getElementById("ovModeHint");
-    const rotLabel = document.getElementById("rotLabel");
-    const rotAutoBtn = document.getElementById("rotAutoBtn");
-
-    function getFillScaleForAngle(deg) {
-      return (deg === 90 || deg === 270) ? 1.78 : 1;
-    }
 
     function applyRotationUI() {
       const deg = ((screenRotation % 360) + 360) % 360;
       screenRotation = deg;
-      const fillScale = getFillScaleForAngle(deg);
-      pgmVideo.style.transform = `rotate(${deg}deg) scale(${fillScale})`;
-      rotLabel.textContent = `${autoFollowRotation ? "Auto Rotation" : "Manual Rotation"}: ${deg}°`;
-      rotAutoBtn.classList.toggle("go", autoFollowRotation);
+      pgmVideo.style.transform = deg ? `rotate(${deg}deg)` : "none";
     }
-
-    async function setAndSyncRotation(nextDeg, followAuto = false) {
-      autoFollowRotation = followAuto;
-      screenRotation = ((nextDeg % 360) + 360) % 360;
-      applyRotationUI();
-      await update(progRef, {
-        rotation: screenRotation,
-        autoFollowRotation,
-        updatedAt: Date.now()
-      });
-    }
-
-    rotAutoBtn.addEventListener("click", async () => {
-      const liveCams = getActiveLiveCameras();
-      const matched = findSelectedLiveCam(liveCams);
-      const camRot = Number(matched?.rotation ?? 0) || 0;
-      await setAndSyncRotation(camRot, true);
-    });
-
-    document.getElementById("rotLeftBtn").addEventListener("click", () => setAndSyncRotation(screenRotation - 90, false));
-    document.getElementById("rotRightBtn").addEventListener("click", () => setAndSyncRotation(screenRotation + 90, false));
-    document.getElementById("rotStraightBtn").addEventListener("click", () => setAndSyncRotation(0, false));
 
     function setLayersEditMode(editing) {
       isEditingLayers = editing;
@@ -715,7 +672,7 @@
 
     function applyCameraOverlayToState(cam) {
       if (!cam) return;
-      if (Date.now() - lastLocalOverlaySaveAt < 2500) return;
+      if (Date.now() - lastLocalOverlaySaveAt < 3000) return;
       if (typeof cam.webOverlayUrl === "string" && cam.webOverlayUrl.trim()) {
         webOverlayUrl = cam.webOverlayUrl.trim();
       }
@@ -881,7 +838,6 @@
         "camerastream/program/logoSrc": logoOverlaySrc,
         "camerastream/program/logoBox": savedLogoBox,
         "camerastream/program/rotation": screenRotation,
-        "camerastream/program/autoFollowRotation": autoFollowRotation,
         "camerastream/program/updatedAt": Date.now()
       };
       if (activeCamId && camsData[activeCamId]) {
@@ -908,7 +864,6 @@
         logoSrc: logoOverlaySrc,
         logoBox: { ...rects.logo },
         rotation: screenRotation,
-        autoFollowRotation,
         updatedAt: Date.now()
       });
     }
@@ -1185,9 +1140,7 @@
       const micCam = liveCams.find((c) => c.id === activeMicCamId && c.micEnabled !== false);
       micLbl.textContent = micCam ? `Mic: ${micCam.name || micCam.id}` : "Mic: Off";
 
-      if (autoFollowRotation && matchedCam && typeof matchedCam.rotation === "number") {
-        screenRotation = ((Number(matchedCam.rotation) % 360) + 360) % 360;
-      }
+      screenRotation = matchedCam ? ((Number(matchedCam.rotation) % 360) + 360) % 360 : 0;
 
       const displaySource = currentSource.toLowerCase() === "replay"
         ? "Replay"
@@ -1242,11 +1195,11 @@
 
         const isRec = Boolean(recorders[cam.id] && recorders[cam.id].recorder.state === "recording");
         const isMicOn = cam.micEnabled !== false && (!activeMicCamId || activeMicCamId === cam.id);
-        const camRot = Number(cam.rotation || 0) % 360;
+        const camRot = ((Number(cam.rotation) % 360) + 360) % 360;
 
         card.innerHTML = `
           <div class="row" style="justify-content: space-between;">
-            <strong>${esc(camTitle)} <span class="muted">(${camRot}°)</span></strong>
+            <strong>${esc(camTitle)}</strong>
             <div class="row" style="gap: 6px;">
               <span class="live-dot cam-rtc">LIVE</span>
               <button class="sm s-mic ${isMicOn ? "mic-on" : "mic-off"}">${isMicOn ? "Mic On" : "Mic Off"}</button>
@@ -1255,7 +1208,7 @@
           </div>
 
           <div class="slot-stage">
-            <video autoplay playsinline muted style="transform: rotate(${camRot}deg) scale(${getFillScaleForAngle(camRot)});"></video>
+            <video autoplay playsinline muted style="transform: ${camRot ? `rotate(${camRot}deg)` : "none"};"></video>
           </div>
 
           <div class="field">
@@ -1318,9 +1271,7 @@
 
           webOverlayUrl = camOverlayUrl;
           rects.web = camOverlayBox;
-          if (autoFollowRotation) {
-            screenRotation = Number(cam.rotation || 0) % 360;
-          }
+          screenRotation = ((Number(cam.rotation) % 360) + 360) % 360;
 
           await update(ref(db, `camerastream/cameras/${cam.id}`), {
             webOverlayUrl: camOverlayUrl,
@@ -1334,7 +1285,6 @@
             logoSrc: logoOverlaySrc,
             logoBox: { ...rects.logo },
             rotation: screenRotation,
-            autoFollowRotation,
             updatedAt: Date.now()
           });
           renderLiveCameras();
@@ -1384,12 +1334,8 @@
       if (p.activeMicCamId !== undefined) activeMicCamId = p.activeMicCamId || "";
       if (p.source !== undefined) currentSource = p.source || "";
       currentBanner = p.banner || "MONITOR";
-      if (typeof p.autoFollowRotation === "boolean") autoFollowRotation = p.autoFollowRotation;
-      if (p.rotation !== undefined && !autoFollowRotation) {
-        screenRotation = Number(p.rotation) || 0;
-      }
 
-      if (Date.now() - lastLocalOverlaySaveAt >= 2500) {
+      if (Date.now() - lastLocalOverlaySaveAt >= 3000) {
         if (p.logoSrc !== undefined) logoOverlaySrc = p.logoSrc;
         if (p.logoBox) {
           rects.logo = {

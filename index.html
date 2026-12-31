@@ -26,6 +26,7 @@
       align-items: center;
       justify-content: center;
       z-index: 1;
+      touch-action: none;
     }
 
     .broadcast-frame {
@@ -46,7 +47,6 @@
       object-fit: cover;
       display: block;
       transform-origin: center center;
-      transition: transform 0.12s ease;
       z-index: 1;
     }
 
@@ -115,7 +115,6 @@
       touch-action: manipulation;
     }
 
-    .cam-btn.nozoom.active,
     .cam-btn.mic.on {
       background: #2f81f7;
       border-color: #58a6ff;
@@ -161,7 +160,7 @@
       top: 56px;
       left: 10px;
       z-index: 9999;
-      width: 270px;
+      width: 250px;
       max-width: calc(100vw - 20px);
       background: #11161f;
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -187,7 +186,7 @@
       font-weight: 700;
     }
 
-    select, input {
+    input {
       width: 100%;
       border-radius: 8px;
       border: 1px solid #384661;
@@ -196,16 +195,14 @@
       padding: 8px 9px;
       font-size: 0.84rem;
       font-weight: 600;
-      touch-action: manipulation;
     }
 
-    .drawer-row {
+    .zoom-badge {
+      font-size: 0.75rem;
+      color: #c9d1d9;
       display: flex;
-      gap: 6px;
-    }
-
-    .drawer-row .cam-btn {
-      flex: 1;
+      justify-content: space-between;
+      align-items: center;
     }
 
     .hidden { display: none !important; }
@@ -244,46 +241,11 @@
       <label for="camNameCustom">Camera Name</label>
       <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" />
     </div>
-
-    <div class="drawer-field">
-      <label for="lensSelect">Front / Back</label>
-      <select id="lensSelect">
-        <option value="environment">Back Cam (Auto)</option>
-        <option value="user">Front Cam</option>
-      </select>
+    <div class="zoom-badge">
+      <span>Auto Camera: Active</span>
+      <span id="zoomReadout">1.0x</span>
     </div>
-
-    <div class="drawer-field">
-      <label for="deviceSelect">Camera Lens</label>
-      <select id="deviceSelect">
-        <option value="">Auto Best Lens</option>
-      </select>
-    </div>
-
-    <div class="drawer-field">
-      <label for="resSelect">Resolution</label>
-      <select id="resSelect">
-        <option value="1080p" selected>1080p Broadcast</option>
-        <option value="720p">720p</option>
-        <option value="auto">Auto Res</option>
-      </select>
-    </div>
-
-    <div class="drawer-field">
-      <label for="scaleSelect">Zoom / Scale</label>
-      <select id="scaleSelect">
-        <option value="0.65">0.65x Wide</option>
-        <option value="0.8">0.8x Out</option>
-        <option value="1" selected>1.0x Normal</option>
-        <option value="1.25">1.25x</option>
-        <option value="1.5">1.5x</option>
-      </select>
-    </div>
-
-    <div class="drawer-row">
-      <button id="rotBtn" type="button" class="cam-btn">Rotate 90°</button>
-      <button id="noZoomBtn" type="button" class="cam-btn nozoom active">No Zoom</button>
-    </div>
+    <button id="resetZoomBtn" type="button" class="cam-btn">Reset Zoom (Double-Tap)</button>
   </aside>
 
   <script type="module">
@@ -311,25 +273,26 @@
     const progRef = ref(db, "camerastream/program");
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
+    const stageEl = document.getElementById("stage");
     const videoEl = document.getElementById("camVideo");
     const statusChip = document.getElementById("statusChip");
     const menuToggleBtn = document.getElementById("menuToggleBtn");
     const sideDrawer = document.getElementById("sideDrawer");
     const goLiveBtn = document.getElementById("goLiveBtn");
     const stopBtn = document.getElementById("stopBtn");
-    const noZoomBtn = document.getElementById("noZoomBtn");
     const micToggleBtn = document.getElementById("micToggleBtn");
-    const rotBtn = document.getElementById("rotBtn");
     const camNameCustom = document.getElementById("camNameCustom");
-    const lensSelect = document.getElementById("lensSelect");
-    const deviceSelect = document.getElementById("deviceSelect");
-    const resSelect = document.getElementById("resSelect");
-    const scaleSelect = document.getElementById("scaleSelect");
+    const zoomReadout = document.getElementById("zoomReadout");
+    const resetZoomBtn = document.getElementById("resetZoomBtn");
 
     let localStream = null;
     let isStreaming = false;
-    let rotationAngle = Number(localStorage.getItem("cs_rot") || 0) || 0;
     let micEnabled = true;
+    let pinchScale = 1;
+    let startPinchScale = 1;
+    let startDist = 0;
+    let lastTapTime = 0;
+    let hardwareZoomTimer = null;
     const senders = {};
 
     const savedName = localStorage.getItem("cs_cam_name");
@@ -340,15 +303,64 @@
       sideDrawer.classList.toggle("hidden");
     });
 
-    videoEl.addEventListener("click", () => {
-      if (!sideDrawer.classList.contains("hidden")) {
+    function setZoom(nextScale) {
+      pinchScale = Math.max(0.65, Math.min(3, Number(nextScale.toFixed(2))));
+      videoEl.style.transform = pinchScale === 1 ? "none" : `scale(${pinchScale})`;
+      zoomReadout.textContent = `${pinchScale.toFixed(1)}x`;
+      applyHardwareZoom();
+    }
+
+    function applyHardwareZoom() {
+      if (!localStream) return;
+      const track = localStream.getVideoTracks()[0];
+      if (!track?.getCapabilities) return;
+      clearTimeout(hardwareZoomTimer);
+      hardwareZoomTimer = setTimeout(async () => {
+        try {
+          const caps = track.getCapabilities();
+          if (!caps.zoom) return;
+          const target = Math.max(caps.zoom.min ?? 1, Math.min(caps.zoom.max ?? pinchScale, pinchScale));
+          await track.applyConstraints({ advanced: [{ zoom: target }] });
+        } catch (_) {}
+      }, 90);
+    }
+
+    function touchDist(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    stageEl.addEventListener("touchstart", (e) => {
+      if (!sideDrawer.classList.contains("hidden") && e.touches.length === 1) {
         sideDrawer.classList.add("hidden");
       }
+      if (e.touches.length === 2) {
+        startDist = touchDist(e.touches);
+        startPinchScale = pinchScale;
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapTime < 280) setZoom(1);
+        lastTapTime = now;
+      }
+    }, { passive: true });
+
+    stageEl.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && startDist > 0) {
+        if (e.cancelable) e.preventDefault();
+        const ratio = touchDist(e.touches) / startDist;
+        setZoom(startPinchScale * ratio);
+      }
+    }, { passive: false });
+
+    stageEl.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) startDist = 0;
     });
 
+    resetZoomBtn.addEventListener("click", () => setZoom(1));
+
     function getSelectedCamName() {
-      const val = camNameCustom.value.trim();
-      return val || "Camera 1";
+      return camNameCustom.value.trim() || "Camera 1";
     }
 
     function applyMicState() {
@@ -370,124 +382,21 @@
       }
     });
 
-    function detectScreenOrientationAngle() {
-      const angle = screen.orientation?.angle ?? window.orientation ?? 0;
-      return ((Number(angle) % 360) + 360) % 360;
+    function getDeviceRotation() {
+      const deg = screen.orientation?.angle ?? window.orientation ?? 0;
+      return ((Number(deg) % 360) + 360) % 360;
     }
 
-    function applyVideoLayout() {
-      const deg = ((rotationAngle % 360) + 360) % 360;
-      rotationAngle = deg;
-      localStorage.setItem("cs_rot", String(deg));
-      const userScale = Number(scaleSelect.value || 1) || 1;
-      const sideScale = (deg === 90 || deg === 270) ? 1.78 : 1;
-
-      videoEl.style.objectFit = "cover";
-      videoEl.style.transform = `rotate(${deg}deg) scale(${(userScale * sideScale).toFixed(3)})`;
-      return deg;
-    }
-
-    async function enforceHardwareMinZoom() {
-      if (!localStream) return;
-      const track = localStream.getVideoTracks()[0];
-      if (!track) return;
-      try {
-        if (track.getCapabilities) {
-          const caps = track.getCapabilities();
-          if (caps.zoom) {
-            const minZoom = typeof caps.zoom.min === "number" ? caps.zoom.min : 1;
-            await track.applyConstraints({ advanced: [{ zoom: minZoom }] });
-          }
-        }
-      } catch (_) {}
-    }
-
-    function pickBestRearLens(cams) {
-      const preferred = cams.find((c) => /back|rear|environment|0/i.test(c.label) && !/ultra|wide 0\.5|macro|tele/i.test(c.label));
-      return preferred || cams[0] || null;
-    }
-
-    async function populateCameraDevices() {
-      if (!navigator.mediaDevices?.enumerateDevices) return;
+    async function pickAutoRearDeviceId() {
+      if (!navigator.mediaDevices?.enumerateDevices) return "";
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const cams = devices.filter((d) => d.kind === "videoinput");
-        const prevVal = deviceSelect.value;
-        deviceSelect.innerHTML = `<option value="">Auto Best Lens</option>`;
-        cams.forEach((c, idx) => {
-          const opt = document.createElement("option");
-          opt.value = c.deviceId;
-          opt.textContent = c.label || `Camera ${idx + 1}`;
-          deviceSelect.appendChild(opt);
-        });
-        if (prevVal && cams.some((c) => c.deviceId === prevVal)) {
-          deviceSelect.value = prevVal;
-        } else if (lensSelect.value === "environment" && cams.length) {
-          const best = pickBestRearLens(cams);
-          if (best) deviceSelect.value = best.deviceId;
-        }
-      } catch (_) {}
-    }
-
-    noZoomBtn.addEventListener("click", async () => {
-      scaleSelect.value = "1";
-      noZoomBtn.classList.add("active");
-      applyVideoLayout();
-      await enforceHardwareMinZoom();
-    });
-
-    scaleSelect.addEventListener("change", async () => {
-      const isOne = Number(scaleSelect.value) === 1;
-      noZoomBtn.classList.toggle("active", isOne);
-      applyVideoLayout();
-      if (isOne) await enforceHardwareMinZoom();
-    });
-
-    rotBtn.addEventListener("click", async () => {
-      rotationAngle = (rotationAngle + 90) % 360;
-      const deg = applyVideoLayout();
-      if (isStreaming) {
-        await update(camRef, { rotation: deg, updatedAt: Date.now() });
+        const mainBack = cams.find((c) => /back|rear|environment/i.test(c.label) && !/ultra|wide 0\.5|macro|tele/i.test(c.label));
+        return (mainBack || cams[0])?.deviceId || "";
+      } catch (_) {
+        return "";
       }
-    });
-
-    async function syncAutoOrientation() {
-      const orientAngle = detectScreenOrientationAngle();
-      if (orientAngle !== rotationAngle) {
-        rotationAngle = orientAngle;
-        const deg = applyVideoLayout();
-        if (isStreaming) {
-          await update(camRef, { rotation: deg, updatedAt: Date.now() }).catch(() => {});
-        }
-      } else {
-        applyVideoLayout();
-      }
-    }
-
-    window.addEventListener("resize", applyVideoLayout);
-    window.addEventListener("orientationchange", () => {
-      setTimeout(syncAutoOrientation, 140);
-    });
-    navigator.mediaDevices?.addEventListener?.("devicechange", () => {
-      populateCameraDevices();
-    });
-
-    function buildVideoConstraints() {
-      const facingMode = lensSelect.value || "environment";
-      const res = resSelect.value;
-      const chosenId = deviceSelect.value;
-      const constraints = chosenId
-        ? { deviceId: { ideal: chosenId }, facingMode }
-        : { facingMode };
-
-      if (res === "1080p") {
-        constraints.width = { ideal: 1920 };
-        constraints.height = { ideal: 1080 };
-      } else if (res === "720p") {
-        constraints.width = { ideal: 1280 };
-        constraints.height = { ideal: 720 };
-      }
-      return constraints;
     }
 
     function applySavedOverlays(prog) {
@@ -529,27 +438,21 @@
       if (localStream) {
         localStream.getTracks().forEach((t) => t.stop());
       }
-      const facingMode = lensSelect.value || "environment";
+
+      const autoId = await pickAutoRearDeviceId();
+      const videoConstraints = autoId
+        ? { deviceId: { ideal: autoId }, facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }
+        : { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } };
 
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({
-          video: buildVideoConstraints(),
-          audio: true
-        });
+        localStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: true });
       } catch (_) {
-        deviceSelect.value = "";
-        localStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode },
-          audio: true
-        });
+        localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true });
       }
-      await populateCameraDevices();
 
       videoEl.srcObject = localStream;
       applyMicState();
-      if (Number(scaleSelect.value) === 1) {
-        await enforceHardwareMinZoom();
-      }
+      applyHardwareZoom();
 
       const camName = getSelectedCamName();
       localStorage.setItem("cs_cam_name", camName);
@@ -559,15 +462,13 @@
       statusChip.textContent = `LIVE • ${camName}`;
       statusChip.classList.add("live");
 
-      const deg = applyVideoLayout();
       await set(camRef, {
         id: camId,
         name: camName,
-        facingMode,
-        resolution: resSelect.value,
+        facingMode: "environment",
         micEnabled,
         isLive: true,
-        rotation: deg,
+        rotation: getDeviceRotation(),
         updatedAt: Date.now()
       });
 
@@ -646,17 +547,9 @@
 
     stopBtn.addEventListener("click", stopLive);
 
-    lensSelect.addEventListener("change", () => {
-      deviceSelect.value = "";
-      if (isStreaming) startLive().catch(() => {});
-    });
-
-    deviceSelect.addEventListener("change", () => {
-      if (isStreaming) startLive().catch(() => {});
-    });
-
-    resSelect.addEventListener("change", () => {
-      if (isStreaming) startLive().catch(() => {});
+    window.addEventListener("orientationchange", async () => {
+      if (!isStreaming) return;
+      await update(camRef, { rotation: getDeviceRotation(), updatedAt: Date.now() }).catch(() => {});
     });
 
     camNameCustom.addEventListener("input", async () => {
@@ -682,9 +575,6 @@
         applyMicState();
       }
     });
-
-    applyVideoLayout();
-    populateCameraDevices();
   </script>
 </body>
 </html>
