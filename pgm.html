@@ -23,6 +23,17 @@
       height: 100dvh;
       overflow: hidden;
       background: #000;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    .overlay-safe-area {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
     }
 
     video#pgmVideo {
@@ -44,6 +55,8 @@
       z-index: 5;
       overflow: hidden;
       pointer-events: none;
+      max-width: 100%;
+      max-height: 100%;
     }
 
     .web-layer iframe {
@@ -62,6 +75,8 @@
       z-index: 6;
       overflow: hidden;
       pointer-events: none;
+      max-width: 100%;
+      max-height: 100%;
     }
 
     .logo-layer img {
@@ -75,7 +90,7 @@
     .tap-audio-hint {
       position: fixed;
       right: 14px;
-      bottom: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
       z-index: 20;
       background: rgba(0, 0, 0, 0.72);
       color: #fff;
@@ -92,14 +107,16 @@
 </head>
 <body>
   <div id="stage" class="stage">
-    <video id="pgmVideo" autoplay playsinline muted disablepictureinpicture></video>
+    <div class="overlay-safe-area">
+      <video id="pgmVideo" autoplay playsinline muted disablepictureinpicture></video>
 
-    <div id="webLayer" class="web-layer hidden">
-      <iframe id="webFrame" scrolling="no" allow="autoplay"></iframe>
-    </div>
+      <div id="webLayer" class="web-layer hidden">
+        <iframe id="webFrame" scrolling="no" allow="autoplay"></iframe>
+      </div>
 
-    <div id="logoLayer" class="logo-layer hidden">
-      <img id="logoImg" alt="Logo" />
+      <div id="logoLayer" class="logo-layer hidden">
+        <img id="logoImg" alt="Logo" />
+      </div>
     </div>
   </div>
 
@@ -139,7 +156,7 @@
     let currentSource = "";
     let overlayUrl = "";
     let logoSrc = "";
-    let screenRotation = 0;
+    let progRotation = 0;
     let userUnlockedAudio = false;
 
     let overlayBox = { left: 14, top: 76, width: 72, height: 11 };
@@ -153,6 +170,15 @@
     const logoImg = document.getElementById("logoImg");
     const unmuteBtn = document.getElementById("unmuteBtn");
 
+    function clampBox(box, fallback) {
+      const b = box || fallback;
+      const width = Math.max(6, Math.min(100, Number(b.width ?? fallback.width)));
+      const height = Math.max(4, Math.min(100, Number(b.height ?? fallback.height)));
+      const left = Math.max(0, Math.min(100 - width, Number(b.left ?? fallback.left)));
+      const top = Math.max(0, Math.min(100 - height, Number(b.top ?? fallback.top)));
+      return { left, top, width, height };
+    }
+
     async function requestAppFullscreen() {
       try {
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
@@ -162,7 +188,7 @@
     }
 
     document.addEventListener("fullscreenchange", () => {
-      applyRotation();
+      syncProgram();
     });
 
     function unlockAudio() {
@@ -186,16 +212,11 @@
       }
     });
 
-    function applyRotation() {
-      const deg = ((screenRotation % 360) + 360) % 360;
-      screenRotation = deg;
-
-      const w = stage.clientWidth || window.innerWidth || 1;
-      const h = stage.clientHeight || window.innerHeight || 1;
+    function applyRotation(degValue) {
+      const deg = ((Number(degValue || 0) % 360) + 360) % 360;
       const isSideways = (deg === 90 || deg === 270);
-
-      const scale = isSideways ? Math.max(w / h, h / w) : 1;
-      pgmVideo.style.transform = `translate(-50%, -50%) rotate(${deg}deg) scale(${scale.toFixed(3)})`;
+      const scale = isSideways ? 1.35 : 1;
+      pgmVideo.style.transform = `translate(-50%, -50%) rotate(${deg}deg) scale(${scale})`;
     }
 
     function getSlimScale(heightPct) {
@@ -205,12 +226,13 @@
     }
 
     function applyLayers() {
-      webLayer.style.left = `${overlayBox.left}%`;
-      webLayer.style.top = `${overlayBox.top}%`;
-      webLayer.style.width = `${overlayBox.width}%`;
-      webLayer.style.height = `${overlayBox.height}%`;
+      const wBox = clampBox(overlayBox, { left: 14, top: 76, width: 72, height: 11 });
+      webLayer.style.left = `${wBox.left}%`;
+      webLayer.style.top = `${wBox.top}%`;
+      webLayer.style.width = `${wBox.width}%`;
+      webLayer.style.height = `${wBox.height}%`;
 
-      const slimScale = getSlimScale(overlayBox.height);
+      const slimScale = getSlimScale(wBox.height);
       const invScale = slimScale < 1 ? Number((1 / slimScale).toFixed(3)) : 1;
       webFrame.style.width = slimScale < 1 ? `${(invScale * 100).toFixed(1)}%` : "100%";
       webFrame.style.height = slimScale < 1 ? `${(invScale * 100).toFixed(1)}%` : "100%";
@@ -226,10 +248,11 @@
         webLayer.classList.add("hidden");
       }
 
-      logoLayer.style.left = `${logoBox.left}%`;
-      logoLayer.style.top = `${logoBox.top}%`;
-      logoLayer.style.width = `${logoBox.width}%`;
-      logoLayer.style.height = `${logoBox.height}%`;
+      const lBox = clampBox(logoBox, { left: 78, top: 6, width: 18, height: 18 });
+      logoLayer.style.left = `${lBox.left}%`;
+      logoLayer.style.top = `${lBox.top}%`;
+      logoLayer.style.width = `${lBox.width}%`;
+      logoLayer.style.height = `${lBox.height}%`;
 
       if (logoSrc) {
         if (logoImg.src !== logoSrc) logoImg.src = logoSrc;
@@ -335,13 +358,17 @@
     }
 
     function syncProgram() {
-      applyRotation();
-      applyLayers();
-
       const liveCams = getActiveLiveCameras();
       const matchedCam = findSelectedLiveCam(liveCams);
       const micCam = liveCams.find((c) => c.id === activeMicCamId && c.micEnabled !== false);
       const shouldHearAudio = Boolean(matchedCam && micCam && micCam.id === matchedCam.id);
+
+      const effectiveRot = matchedCam && typeof matchedCam.rotation === "number"
+        ? matchedCam.rotation
+        : progRotation;
+
+      applyRotation(effectiveRot);
+      applyLayers();
 
       const nextStream = matchedCam && activeConn && activeConn.camId === matchedCam.id && activeConn.stream.getTracks().length
         ? activeConn.stream
@@ -367,7 +394,7 @@
       }
     }
 
-    window.addEventListener("resize", applyRotation);
+    window.addEventListener("resize", syncProgram);
 
     onValue(camsRef, async (snap) => {
       camsData = snap.val() || {};
@@ -384,25 +411,15 @@
       if (p.activeCamId !== undefined) activeCamId = p.activeCamId || "";
       if (p.activeMicCamId !== undefined) activeMicCamId = p.activeMicCamId || "";
       if (p.source !== undefined) currentSource = p.source || "";
-      if (p.rotation !== undefined) screenRotation = Number(p.rotation) || 0;
+      if (p.rotation !== undefined) progRotation = Number(p.rotation) || 0;
       if (p.overlayUrl !== undefined) overlayUrl = p.overlayUrl || "";
       if (p.logoSrc !== undefined) logoSrc = p.logoSrc || "";
 
       if (p.overlayBox) {
-        overlayBox = {
-          left: Number(p.overlayBox.left ?? 14),
-          top: Number(p.overlayBox.top ?? 76),
-          width: Number(p.overlayBox.width ?? 72),
-          height: Number(p.overlayBox.height ?? 11)
-        };
+        overlayBox = clampBox(p.overlayBox, { left: 14, top: 76, width: 72, height: 11 });
       }
       if (p.logoBox) {
-        logoBox = {
-          left: Number(p.logoBox.left ?? 78),
-          top: Number(p.logoBox.top ?? 6),
-          width: Number(p.logoBox.width ?? 18),
-          height: Number(p.logoBox.height ?? 18)
-        };
+        logoBox = clampBox(p.logoBox, { left: 78, top: 6, width: 18, height: 18 });
       }
 
       const liveCams = getActiveLiveCameras();

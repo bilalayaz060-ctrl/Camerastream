@@ -27,23 +27,13 @@
       justify-content: center;
       z-index: 1;
       touch-action: none;
-    }
-
-    .broadcast-frame {
-      position: relative;
-      width: min(100vw, calc(100dvh * 16 / 9));
-      aspect-ratio: 16 / 9;
-      background: #000;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     video#camVideo {
       position: relative;
-      width: 100%;
-      height: 100%;
+      width: 100vw;
+      height: 100dvh;
       object-fit: cover;
       display: block;
       transform-origin: center center;
@@ -53,6 +43,9 @@
     .mobile-ov {
       position: absolute;
       pointer-events: none;
+      overflow: hidden;
+      max-width: 100%;
+      max-height: 100%;
     }
     .mobile-ov.web { z-index: 5; }
     .mobile-ov.logo { z-index: 6; }
@@ -160,7 +153,7 @@
       top: 56px;
       left: 10px;
       z-index: 9999;
-      width: 250px;
+      width: 270px;
       max-width: calc(100vw - 20px);
       background: #11161f;
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -186,7 +179,7 @@
       font-weight: 700;
     }
 
-    input {
+    select, input {
       width: 100%;
       border-radius: 8px;
       border: 1px solid #384661;
@@ -210,23 +203,21 @@
 </head>
 <body>
   <div id="stage" class="stage">
-    <div class="broadcast-frame">
-      <video id="camVideo" autoplay playsinline muted></video>
+    <video id="camVideo" autoplay playsinline muted></video>
 
-      <div id="mWebOv" class="mobile-ov web hidden">
-        <iframe id="mWebFrame"></iframe>
-      </div>
+    <div id="mWebOv" class="mobile-ov web hidden">
+      <iframe id="mWebFrame"></iframe>
+    </div>
 
-      <div id="mLogoOv" class="mobile-ov logo hidden">
-        <img id="mLogoImg" alt="Logo" />
-      </div>
+    <div id="mLogoOv" class="mobile-ov logo hidden">
+      <img id="mLogoImg" alt="Logo" />
     </div>
   </div>
 
   <div class="top-bar">
     <div class="top-left">
       <button id="menuToggleBtn" type="button" class="menu-btn" aria-label="Menu">☰</button>
-      <span id="statusChip" class="status-chip">AUTO STANDBY</span>
+      <span id="statusChip" class="status-chip">STANDBY</span>
     </div>
 
     <div class="top-right">
@@ -241,11 +232,36 @@
       <label for="camNameCustom">Camera Name</label>
       <input id="camNameCustom" type="text" value="Camera 1" placeholder="Camera name" />
     </div>
+
+    <div class="drawer-field">
+      <label for="lensSelect">Front / Back</label>
+      <select id="lensSelect">
+        <option value="environment">Back Cam (1x)</option>
+        <option value="user">Front Cam</option>
+      </select>
+    </div>
+
+    <div class="drawer-field">
+      <label for="deviceSelect">Camera Lens</label>
+      <select id="deviceSelect">
+        <option value="">Default 1x Lens</option>
+      </select>
+    </div>
+
+    <div class="drawer-field">
+      <label for="resSelect">Resolution</label>
+      <select id="resSelect">
+        <option value="1080p" selected>1080p</option>
+        <option value="720p">720p</option>
+        <option value="auto">Auto</option>
+      </select>
+    </div>
+
     <div class="zoom-badge">
-      <span>Auto Camera: Active</span>
+      <span>Pinch Zoom / Double-Tap Reset</span>
       <span id="zoomReadout">1.0x</span>
     </div>
-    <button id="resetZoomBtn" type="button" class="cam-btn">Reset Zoom (Double-Tap)</button>
+    <button id="resetZoomBtn" type="button" class="cam-btn">Reset Zoom (1x)</button>
   </aside>
 
   <script type="module">
@@ -282,6 +298,9 @@
     const stopBtn = document.getElementById("stopBtn");
     const micToggleBtn = document.getElementById("micToggleBtn");
     const camNameCustom = document.getElementById("camNameCustom");
+    const lensSelect = document.getElementById("lensSelect");
+    const deviceSelect = document.getElementById("deviceSelect");
+    const resSelect = document.getElementById("resSelect");
     const zoomReadout = document.getElementById("zoomReadout");
     const resetZoomBtn = document.getElementById("resetZoomBtn");
 
@@ -297,6 +316,15 @@
 
     const savedName = localStorage.getItem("cs_cam_name");
     if (savedName) camNameCustom.value = savedName;
+
+    function clampBox(box, fallback) {
+      const b = box || fallback;
+      const width = Math.max(6, Math.min(100, Number(b.width ?? fallback.width)));
+      const height = Math.max(4, Math.min(100, Number(b.height ?? fallback.height)));
+      const left = Math.max(0, Math.min(100 - width, Number(b.left ?? fallback.left)));
+      const top = Math.max(0, Math.min(100 - height, Number(b.top ?? fallback.top)));
+      return { left, top, width, height };
+    }
 
     menuToggleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -319,7 +347,10 @@
         try {
           const caps = track.getCapabilities();
           if (!caps.zoom) return;
-          const target = Math.max(caps.zoom.min ?? 1, Math.min(caps.zoom.max ?? pinchScale, pinchScale));
+          const baseMin = typeof caps.zoom.min === "number" ? caps.zoom.min : 1;
+          const target = pinchScale === 1
+            ? Math.max(1, baseMin)
+            : Math.max(baseMin, Math.min(caps.zoom.max ?? pinchScale, pinchScale));
           await track.applyConstraints({ advanced: [{ zoom: target }] });
         } catch (_) {}
       }, 90);
@@ -387,16 +418,41 @@
       return ((Number(deg) % 360) + 360) % 360;
     }
 
-    async function pickAutoRearDeviceId() {
-      if (!navigator.mediaDevices?.enumerateDevices) return "";
+    async function populateCameraDevices() {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const cams = devices.filter((d) => d.kind === "videoinput");
-        const mainBack = cams.find((c) => /back|rear|environment/i.test(c.label) && !/ultra|wide 0\.5|macro|tele/i.test(c.label));
-        return (mainBack || cams[0])?.deviceId || "";
-      } catch (_) {
-        return "";
+        const prevVal = deviceSelect.value;
+        deviceSelect.innerHTML = `<option value="">Default 1x Lens</option>`;
+        cams.forEach((c, idx) => {
+          const opt = document.createElement("option");
+          opt.value = c.deviceId;
+          opt.textContent = c.label || `Camera ${idx + 1}`;
+          deviceSelect.appendChild(opt);
+        });
+        if (prevVal && cams.some((c) => c.deviceId === prevVal)) {
+          deviceSelect.value = prevVal;
+        }
+      } catch (_) {}
+    }
+
+    function buildVideoConstraints() {
+      const facingMode = lensSelect.value || "environment";
+      const res = resSelect.value;
+      const chosenId = deviceSelect.value;
+      const constraints = chosenId
+        ? { deviceId: { exact: chosenId } }
+        : { facingMode };
+
+      if (res === "1080p") {
+        constraints.width = { ideal: 1920 };
+        constraints.height = { ideal: 1080 };
+      } else if (res === "720p") {
+        constraints.width = { ideal: 1280 };
+        constraints.height = { ideal: 720 };
       }
+      return constraints;
     }
 
     function applySavedOverlays(prog) {
@@ -405,11 +461,11 @@
       const mLogoOv = document.getElementById("mLogoOv");
       const mLogoImg = document.getElementById("mLogoImg");
 
-      const wBox = prog?.overlayBox || { left: 14, top: 76, width: 72, height: 11 };
-      mWebOv.style.left = `${wBox.left ?? 14}%`;
-      mWebOv.style.top = `${wBox.top ?? 76}%`;
-      mWebOv.style.width = `${wBox.width ?? 72}%`;
-      mWebOv.style.height = `${wBox.height ?? 11}%`;
+      const wBox = clampBox(prog?.overlayBox, { left: 14, top: 76, width: 72, height: 11 });
+      mWebOv.style.left = `${wBox.left}%`;
+      mWebOv.style.top = `${wBox.top}%`;
+      mWebOv.style.width = `${wBox.width}%`;
+      mWebOv.style.height = `${wBox.height}%`;
 
       if (prog?.overlayUrl) {
         if (mWebFrame.src !== prog.overlayUrl) mWebFrame.src = prog.overlayUrl;
@@ -419,11 +475,11 @@
         mWebOv.classList.add("hidden");
       }
 
-      const lBox = prog?.logoBox || { left: 78, top: 6, width: 18, height: 18 };
-      mLogoOv.style.left = `${lBox.left ?? 78}%`;
-      mLogoOv.style.top = `${lBox.top ?? 6}%`;
-      mLogoOv.style.width = `${lBox.width ?? 18}%`;
-      mLogoOv.style.height = `${lBox.height ?? 18}%`;
+      const lBox = clampBox(prog?.logoBox, { left: 78, top: 6, width: 18, height: 18 });
+      mLogoOv.style.left = `${lBox.left}%`;
+      mLogoOv.style.top = `${lBox.top}%`;
+      mLogoOv.style.width = `${lBox.width}%`;
+      mLogoOv.style.height = `${lBox.height}%`;
 
       if (prog?.logoSrc) {
         if (mLogoImg.src !== prog.logoSrc) mLogoImg.src = prog.logoSrc;
@@ -438,17 +494,13 @@
       if (localStream) {
         localStream.getTracks().forEach((t) => t.stop());
       }
+      const facingMode = lensSelect.value || "environment";
 
-      const autoId = await pickAutoRearDeviceId();
-      const videoConstraints = autoId
-        ? { deviceId: { ideal: autoId }, facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }
-        : { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } };
-
-      try {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: true });
-      } catch (_) {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true });
-      }
+      localStream = await navigator.mediaDevices.getUserMedia({
+        video: buildVideoConstraints(),
+        audio: true
+      });
+      await populateCameraDevices();
 
       videoEl.srcObject = localStream;
       applyMicState();
@@ -465,7 +517,8 @@
       await set(camRef, {
         id: camId,
         name: camName,
-        facingMode: "environment",
+        facingMode,
+        resolution: resSelect.value,
         micEnabled,
         isLive: true,
         rotation: getDeviceRotation(),
@@ -531,7 +584,7 @@
       videoEl.srcObject = null;
       goLiveBtn.disabled = false;
       stopBtn.disabled = true;
-      statusChip.textContent = "AUTO STANDBY";
+      statusChip.textContent = "STANDBY";
       statusChip.classList.remove("live");
 
       await update(camRef, { isLive: false, updatedAt: Date.now() });
@@ -546,6 +599,19 @@
     });
 
     stopBtn.addEventListener("click", stopLive);
+
+    lensSelect.addEventListener("change", () => {
+      deviceSelect.value = "";
+      if (isStreaming) startLive().catch(() => {});
+    });
+
+    deviceSelect.addEventListener("change", () => {
+      if (isStreaming) startLive().catch(() => {});
+    });
+
+    resSelect.addEventListener("change", () => {
+      if (isStreaming) startLive().catch(() => {});
+    });
 
     window.addEventListener("orientationchange", async () => {
       if (!isStreaming) return;
@@ -575,6 +641,8 @@
         applyMicState();
       }
     });
+
+    populateCameraDevices();
   </script>
 </body>
 </html>
