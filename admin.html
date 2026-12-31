@@ -27,10 +27,7 @@
     .panel-title { font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #c9d1d9; }
 
     .pgm-monitor { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; border: 2px solid var(--border); user-select: none; touch-action: none; }
-    .pgm-monitor video {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: contain; display: block; pointer-events: none; transform: none;
-    }
+    .pgm-monitor video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; transform: none; }
     .pgm-hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 4; }
     .pgm-tag { background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.16); padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
     .pgm-lower-third { position: absolute; left: 14px; top: 44px; background: rgba(9,12,16,0.82); border-left: 4px solid var(--accent); padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 700; pointer-events: none; z-index: 4; }
@@ -116,12 +113,12 @@
             <div class="r-handle e" data-target="logo" data-dir="e"></div><div class="r-handle w" data-target="logo" data-dir="w"></div>
             <div class="r-handle n" data-target="logo" data-dir="n"></div><div class="r-handle se" data-target="logo" data-dir="se"></div>
           </div>
-          <div class="pgm-hud-top"><span id="pgmModeTag" class="pgm-tag">PGM</span><span id="pgmStateTag" class="pgm-tag">AUTO</span></div>
+          <div class="pgm-hud-top"><span id="pgmModeTag" class="pgm-tag">PGM</span><span id="pgmStateTag" class="pgm-tag">LIVE</span></div>
           <div id="pgmBanner" class="pgm-lower-third">MONITOR</div>
         </div>
 
         <div class="row" style="justify-content:space-between;">
-          <span id="ovModeHint" class="muted">Native WebRTC orientation. Drag overlay &amp; click Save &amp; Sync.</span>
+          <span id="ovModeHint" class="muted">Drag overlay &amp; click Save &amp; Sync to lock permanently.</span>
           <div class="row">
             <span id="overlaySyncBadge" class="sync-ok hidden">Saved</span>
             <button id="slimOverlayBtn" class="sm">Make Slim</button>
